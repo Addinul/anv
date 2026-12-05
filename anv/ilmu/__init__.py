@@ -123,7 +123,6 @@ class IlmuWrapper:
         self.client = client          # openai-compatible (real or fake)
         self.store = store
         self.workspace_id = workspace_id
-        self._pending: list[CallRecord] = []
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._api_key = api_key if api_key is not None else \
@@ -149,31 +148,20 @@ class IlmuWrapper:
 
     # -- logging ------------------------------------------------------------
 
-    def _log(self, record: CallRecord) -> None:
-        """Log on the wrapper's own connection.
-
-        A caller may hold a write transaction on the store while an AI call
-        runs (e.g. reader flow: insert document, then read it with the LLM).
-        Opening a second connection inside that transaction would deadlock on
-        SQLite's single writer, so when a write transaction is open we park
-        the record and flush it on the next transaction-less log (or
-        flush_now()). Never nest a write across an AI call in new code —
-        this is the safety net for the shared base.
+    def _guard_no_open_write(self) -> None:
+        """Enforce the rule: no AI call while a store write transaction is
+        open (probe fix 1). The old park-and-flush fallback is gone — the
+        correct reader flow is write → commit → AI call → write.
         """
-        import sqlite3
-        try:
-            self._log_now(record)
-        except sqlite3.OperationalError as exc:
-            if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
-                raise
-            self._pending.append(record)
+        if self.store.in_writing_transaction():
+            raise RuntimeError(
+                "AI call attempted while a store write transaction is open."
+                " Commit (or roll back) before calling ILMU, then write the"
+                " results in a new transaction."
+            )
 
-    _pending: list  # declared for type readers; real init in __init__
-
-    def flush_now(self) -> None:
-        """Force-drain parked records (call after the caller's txn commits)."""
-        while self._pending:
-            self._log_now(self._pending.pop(0))
+    def _log(self, record: CallRecord) -> None:
+        self._log_now(record)
 
     def _log_now(self, record: CallRecord) -> None:
         with self.store.connect() as db:
@@ -189,21 +177,6 @@ class IlmuWrapper:
                 latency_ms=record.latency_ms,
                 ok=record.ok,
             )
-            # Also drain anything parked by _log while this write is open.
-            while self._pending:
-                parked = self._pending.pop(0)
-                self.store.log_ai_call(
-                    db, self.workspace_id, parked.feature, parked.model,
-                    parked.billing,
-                    prompt_tokens=parked.prompt_tokens,
-                    cached_tokens=parked.cached_tokens,
-                    completion_tokens=parked.completion_tokens,
-                    audio_seconds=parked.audio_seconds,
-                    chars=parked.chars,
-                    est_rm=parked.est_rm,
-                    latency_ms=parked.latency_ms,
-                    ok=parked.ok,
-                )
 
     def _billing(self, model: str) -> str:
         return "plan" if model in PLAN_MODELS else "payg"
@@ -251,6 +224,7 @@ class IlmuWrapper:
     def chat(self, feature: str, model: str, *, messages, **params) -> Any:
         """One chat completion. Returns the response object; logs the call."""
         import time
+        self._guard_no_open_write()
         self._check_cap(model)
         started = time.perf_counter()
         ok = True
@@ -286,6 +260,7 @@ class IlmuWrapper:
 
     def embed(self, feature: str, model: str, *, inputs) -> Any:
         import time
+        self._guard_no_open_write()
         started = time.perf_counter()
         ok = True
         response = None
@@ -325,6 +300,7 @@ class IlmuWrapper:
         import time
         import httpx
 
+        self._guard_no_open_write()
         url = f"{self.base_url}/rerank"
         payload = {"model": model, "query": query, "documents": documents,
                    "top_n": top_n}
@@ -365,6 +341,7 @@ class IlmuWrapper:
 
     def transcribe(self, feature: str, model: str, *, audio_path, audio_seconds=0.0) -> Any:
         import time
+        self._guard_no_open_write()
         started = time.perf_counter()
         ok = True
         response = None
@@ -390,6 +367,7 @@ class IlmuWrapper:
 
     def speak(self, feature: str, model: str, *, text, **params) -> Any:
         import time
+        self._guard_no_open_write()
         started = time.perf_counter()
         ok = True
         response = None

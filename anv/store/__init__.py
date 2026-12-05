@@ -239,7 +239,13 @@ class Store:
 
     @contextmanager
     def connect(self):
-        """Yield a connection with foreign_keys ON inside a transaction."""
+        """Yield a connection with foreign_keys ON inside a transaction.
+
+        While the context is open the store is marked as holding a write
+        transaction (in_writing_transaction) — the ILMU wrapper refuses to
+        run AI calls in that window, enforcing the rule that no store write
+        transaction is ever held across an AI call.
+        """
         db = sqlite3.connect(self.path, timeout=BUSY_TIMEOUT_SECONDS)
         db.row_factory = sqlite3.Row
         if self.journal_delete:
@@ -247,6 +253,8 @@ class Store:
         else:
             db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA foreign_keys = ON")
+        previous = getattr(self, "_write_depth", 0)
+        self._write_depth = previous + 1
         try:
             db.execute("BEGIN")
             yield db
@@ -255,7 +263,13 @@ class Store:
             db.rollback()
             raise
         finally:
+            self._write_depth = previous
             db.close()
+
+    def in_writing_transaction(self) -> bool:
+        """True while any connect() context is open (fix: enforce the rule —
+        no AI call during a store write transaction)."""
+        return getattr(self, "_write_depth", 0) > 0
 
     def init_schema(self, db: sqlite3.Connection) -> None:
         db.executescript(SCHEMA)
