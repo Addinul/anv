@@ -1,0 +1,140 @@
+"""Shared fixtures: temp store, fake ILMU client, test app."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from anv.store import Store
+
+
+@pytest.fixture()
+def store(tmp_path: Path) -> Store:
+    s = Store(tmp_path / "test.db")
+    with s.connect() as db:
+        s.init_schema(db)
+    return s
+
+
+# -- fake ILMU client (spec §7.1: replays recorded responses) -----------------
+
+
+@dataclass
+class RecordedCall:
+    kind: str                 # chat | embeddings | transcriptions | speech
+    model: str
+    kwargs: dict[str, Any] = field(default_factory=dict)
+
+
+class _Completions:
+    def __init__(self, outer):
+        self.outer = outer
+
+    def create(self, **kwargs):
+        outer = self.outer
+        outer._check_headers(kwargs)
+        outer.calls.append(RecordedCall("chat", kwargs.get("model", ""), kwargs))
+        if outer.fail_next:
+            outer.fail_next = False
+            raise RuntimeError("ILMU unavailable")
+        return outer.chat_response
+
+
+class _Embeddings:
+    def __init__(self, outer):
+        self.outer = outer
+
+    def create(self, **kwargs):
+        outer = self.outer
+        outer._check_headers(kwargs)
+        outer.calls.append(RecordedCall("embeddings", kwargs.get("model", ""), kwargs))
+        if outer.fail_next:
+            outer.fail_next = False
+            raise RuntimeError("ILMU unavailable")
+        return outer.embed_response
+
+
+class _Transcriptions:
+    def __init__(self, outer):
+        self.outer = outer
+
+    def create(self, **kwargs):
+        outer = self.outer
+        outer._check_headers(kwargs)
+        outer.calls.append(RecordedCall("transcriptions", kwargs.get("model", ""), kwargs))
+        return SimpleNamespace(text="noted")
+
+
+class _Speech:
+    def __init__(self, outer):
+        self.outer = outer
+
+    def create(self, **kwargs):
+        outer = self.outer
+        outer._check_headers(kwargs)
+        outer.calls.append(RecordedCall("speech", kwargs.get("model", ""), kwargs))
+        return SimpleNamespace(content=b"mp3-bytes")
+
+
+class FakeIlmuClient:
+    """Records every call; returns canned responses. Asserts the no-capture
+    header on every request (spec §7.3)."""
+
+    def __init__(self):
+        self.calls: list[RecordedCall] = []
+        self.chat_response = self._chat_response("{}")
+        self.embed_response = SimpleNamespace(
+            data=[SimpleNamespace(embedding=[0.1, 0.2, 0.3])],
+            usage=SimpleNamespace(total_tokens=12),
+        )
+        self.fail_next = False
+        self.chat = SimpleNamespace(completions=_Completions(self))
+        self.embeddings = _Embeddings(self)
+        self.audio = SimpleNamespace(
+            transcriptions=_Transcriptions(self), speech=_Speech(self),
+        )
+
+    @staticmethod
+    def _chat_response(text: str) -> Any:
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=text))],
+            usage=SimpleNamespace(
+                prompt_tokens=100, completion_tokens=50,
+                prompt_tokens_details=SimpleNamespace(cached_tokens=20),
+            ),
+        )
+
+    def _check_headers(self, kwargs):
+        headers = kwargs.get("extra_headers") or {}
+        assert headers.get("X-ILMU-No-Capture") == "true", \
+            "every ILMU call must send X-ILMU-No-Capture: true"
+
+
+@pytest.fixture()
+def fake_client() -> FakeIlmuClient:
+    return FakeIlmuClient()
+
+
+@pytest.fixture()
+def app(store: Store):
+    from anv.api import create_app
+
+    return create_app(store)
+
+
+@pytest.fixture()
+def client(app):
+    from fastapi.testclient import TestClient
+
+    return TestClient(app)
+
+
+def recorded(path: Path, name: str) -> Any:
+    """Load a recorded-response fixture (spec §13.2 tests/fixtures/)."""
+    return json.loads((path / "fixtures" / name).read_text(encoding="utf-8"))

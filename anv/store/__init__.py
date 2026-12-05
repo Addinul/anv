@@ -1,0 +1,285 @@
+"""SQLite store: schema, connection, workspace helpers.
+
+Schema follows spec §7.4 plus the §16.1 tag tables. All tables carry workspace_id
+('real' or 'demo'). Files live on disk at data/<workspace>/files/<sha256>.pdf
+(§16.1: one copy, no folder tree).
+
+Usage:
+    store = Store(path)
+    with store.connect() as db:  # BEGIN … COMMIT/ROLLBACK, foreign_keys on
+        store.init_schema(db)
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS clients (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    aliases_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS matters (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    client_id INTEGER REFERENCES clients(id),
+    title TEXT NOT NULL,
+    case_no TEXT,
+    court TEXT,
+    parties_json TEXT NOT NULL DEFAULT '[]',
+    case_type TEXT,
+    status TEXT,
+    brief_md TEXT,
+    brief_updated_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('client', 'judgment')),
+    original_name TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    sender TEXT,
+    received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    status TEXT NOT NULL DEFAULT 'inbox'
+        CHECK (status IN ('inbox','needs_review','processed','indexed')),
+    matter_id INTEGER REFERENCES matters(id),
+    doc_type TEXT,
+    reader_json TEXT,
+    flags_json TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_documents_workspace ON documents(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(workspace_id, sha256);
+
+CREATE TABLE IF NOT EXISTS judgments (
+    document_id INTEGER PRIMARY KEY REFERENCES documents(id),
+    case_name TEXT NOT NULL,
+    citation TEXT,
+    court TEXT,
+    decision_date TEXT,
+    judges_json TEXT,
+    parties_json TEXT,
+    issues_json TEXT,
+    outcome TEXT,
+    summary TEXT,
+    language TEXT
+);
+
+CREATE TABLE IF NOT EXISTS paragraphs (
+    id INTEGER PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES documents(id),
+    section TEXT,          -- headnote | held | bm_summary | cases_referred | judgment (§14.2)
+    para_no INTEGER,       -- numbered paragraph, or NULL
+    report_page INTEGER,   -- last [*NNN] seen (reported cases), or NULL
+    pdf_page INTEGER,
+    text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_paragraphs_doc ON paragraphs(document_id);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS paragraphs_fts USING fts5(
+    text, content='paragraphs', content_rowid='id', tokenize='unicode61'
+);
+
+CREATE TABLE IF NOT EXISTS embeddings (
+    paragraph_id INTEGER PRIMARY KEY REFERENCES paragraphs(id),
+    vector BLOB            -- float32, cosine similarity in numpy (§7.1)
+);
+
+CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    facet TEXT NOT NULL,   -- topic|case|person|court|year|statute|judge|language|mine (§16.1)
+    name TEXT NOT NULL,
+    parent_id INTEGER REFERENCES tags(id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tags ON tags(workspace_id, facet, name, parent_id);
+
+CREATE TABLE IF NOT EXISTS document_tags (
+    document_id INTEGER NOT NULL REFERENCES documents(id),
+    tag_id INTEGER NOT NULL REFERENCES tags(id),
+    source TEXT NOT NULL CHECK (source IN ('headnote','ai','user')),
+    confidence REAL,
+    PRIMARY KEY (document_id, tag_id)
+);
+
+CREATE TABLE IF NOT EXISTS citations (
+    from_document_id INTEGER NOT NULL REFERENCES documents(id),
+    cited_name TEXT NOT NULL,
+    cited_citation TEXT,
+    treatment TEXT,        -- refd | folld | not-folld | ... (§14.3)
+    matched_document_id INTEGER REFERENCES documents(id)
+);
+CREATE INDEX IF NOT EXISTS idx_citations_from ON citations(from_document_id);
+CREATE INDEX IF NOT EXISTS idx_citations_matched ON citations(matched_document_id);
+
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    matter_id INTEGER REFERENCES matters(id),
+    kind TEXT CHECK (kind IN ('hearing','deadline','meeting','prep')),
+    title TEXT NOT NULL,
+    starts_at TEXT,
+    ends_at TEXT,
+    location TEXT,
+    source_document_id INTEGER REFERENCES documents(id),
+    status TEXT NOT NULL DEFAULT 'proposed'
+        CHECK (status IN ('proposed','confirmed','removed'))
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    matter_id INTEGER REFERENCES matters(id),
+    text TEXT NOT NULL,
+    due_at TEXT,
+    status TEXT,
+    source TEXT
+);
+
+CREATE TABLE IF NOT EXISTS proposals (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    kind TEXT CHECK (kind IN ('file','event','task','note')),
+    payload_json TEXT,
+    reason TEXT,
+    confidence REAL,
+    status TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    decided_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    actor TEXT NOT NULL CHECK (actor IN ('user','anv')),
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    undo_of INTEGER REFERENCES audit(id)
+);
+
+CREATE TABLE IF NOT EXISTS ai_calls (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    feature TEXT NOT NULL,
+    model TEXT NOT NULL,
+    prompt_tokens INTEGER,
+    cached_tokens INTEGER,
+    completion_tokens INTEGER,
+    audio_seconds REAL,
+    chars INTEGER,
+    est_rm REAL,
+    billing TEXT NOT NULL CHECK (billing IN ('plan','payg')),
+    latency_ms INTEGER,
+    ok INTEGER NOT NULL DEFAULT 1,
+    no_capture INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS digests (
+    id INTEGER PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    slot TEXT CHECK (slot IN ('morning','lunch','evening')),
+    at TEXT,
+    text_md TEXT,
+    audio_path TEXT,
+    sent_discord INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    workspace_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT,
+    PRIMARY KEY (workspace_id, key)
+);
+"""
+
+WORKSPACES = ("real", "demo")
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+
+    @contextmanager
+    def connect(self):
+        """Yield a connection with foreign_keys ON inside a transaction."""
+        db = sqlite3.connect(self.path)
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA journal_mode = WAL")
+        try:
+            db.execute("BEGIN")
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def init_schema(self, db: sqlite3.Connection) -> None:
+        db.executescript(SCHEMA)
+
+    # -- workspace guards ---------------------------------------------------
+
+    @staticmethod
+    def check_workspace(workspace_id: str) -> None:
+        """Every query path takes a workspace_id; reject anything unknown."""
+        if workspace_id not in WORKSPACES:
+            raise ValueError(f"unknown workspace: {workspace_id!r}")
+
+    # -- files on disk (§16.1: one copy per sha256) --------------------------
+
+    def file_path(self, workspace_id: str, sha256: str) -> Path:
+        self.check_workspace(workspace_id)
+        if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256):
+            raise ValueError("bad sha256")
+        return self.path.parent / "data" / workspace_id / "files" / f"{sha256}.pdf"
+
+    # -- helpers used across areas ------------------------------------------
+
+    def log_audit(self, db, workspace_id, actor, action, target,
+                  before=None, after=None, undo_of=None):
+        db.execute(
+            "INSERT INTO audit (workspace_id, actor, action, target,"
+            " before_json, after_json, undo_of) VALUES (?,?,?,?,?,?,?)",
+            (workspace_id, actor, action, target,
+             _json(before), _json(after), undo_of),
+        )
+
+    def log_ai_call(self, db, workspace_id, feature, model, billing, *,
+                    prompt_tokens=None, cached_tokens=None, completion_tokens=None,
+                    audio_seconds=None, chars=None, est_rm=None, latency_ms=None,
+                    ok=True, no_capture=True):
+        cur = db.execute(
+            "INSERT INTO ai_calls (workspace_id, feature, model, prompt_tokens,"
+            " cached_tokens, completion_tokens, audio_seconds, chars, est_rm,"
+            " billing, latency_ms, ok, no_capture) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (workspace_id, feature, model, prompt_tokens, cached_tokens,
+             completion_tokens, audio_seconds, chars, est_rm, billing,
+             latency_ms, int(ok), int(no_capture)),
+        )
+        return cur.lastrowid
+
+
+def _json(value) -> str | None:
+    import json
+    return None if value is None else json.dumps(value, ensure_ascii=False)
+
+
+def init_db(path: str | Path) -> Store:
+    """Create (or open) the database with the schema applied."""
+    store = Store(path)
+    with store.connect() as db:
+        store.init_schema(db)
+    return store

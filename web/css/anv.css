@@ -1,0 +1,18 @@
+/* ANV base styles — premium and calm (spec §7.1: vanilla CSS, no build step). */
+:root {
+  --bg: #0f1115;
+  --fg: #e8eaf0;
+  --muted: #9aa1b2;
+  --accent: #7c9cff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+header { padding: 2rem 1.5rem 0; }
+h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.02em; }
+.tagline { color: var(--muted); margin: 0.25rem 0 0; }
+main { padding: 1.5rem; }
