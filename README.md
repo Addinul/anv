@@ -41,6 +41,36 @@ Secrets live in App Service Configuration → Application settings
 `OWNER_PASSWORD_HASH` is set, the real workspace is disabled on the site and
 the demo workspace is the only one served.
 
+## Demo seeding (do this yourself — case files never go through git)
+
+The deployed demo workspace starts empty. To load the verified public
+judgments into it, pick ONE of these on your machine:
+
+**Option A — seed a local database, then upload it via Kudu/FTP** (no
+case files ever travel through the repo):
+1. ` .venv/Scripts/python scripts/seed_demo.py "Case Files Public" --live `
+   (offline mode drops `--live`: topic tags from the folder names, no
+   embeddings — search then works on tags + FTS only)
+2. The seeded database is `data/anv.db` with `workspace_id='demo'` rows.
+3. Upload `anv.db` to `/home/data/anv.db` on the App Service (Kudu
+   console: `https://anv-app.scm.azurewebsites.net` → Debug console),
+   after backing up the existing one. Files referenced by sha256 go to
+   `/home/data/demo/files/`.
+4. Restart the app; verify `/api/demo/tags` lists the topic tags.
+
+**Option B — seed on the server with the API key** (the pre-processed
+demo of §8.10: everything is computed once, browsing costs nothing):
+1. Set `ILMU_API_KEY` in App settings (already set).
+2. From a machine with the repo and Azure CLI:
+   `az webapp ssh -g rg-anv -n anv-app` (or Kudu bash), then inside:
+   `python scripts/seed_demo.py "Case Files Public" --live` — requires
+   copying the case files to the server first via Kudu upload.
+3. Verify `/api/demo/search?q=bail` returns results.
+
+Option A is safer (no real files on the server long-term); Option B
+gives the full pre-processed demo (embeddings + AI tags) that §8.10
+specifies for judging. Either way, **never commit the case files**.
+
 ## Local development
 
 ```
