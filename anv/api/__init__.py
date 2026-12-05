@@ -28,9 +28,20 @@ def create_app(store: Store) -> FastAPI:
     app = FastAPI(title="ANV", version="0.1.0")
     sessions = auth.Sessions(os.environ.get("SESSION_SECRET", "dev-secret"))
 
-    # Area routers register here as they land, e.g.:
-    #   from anv.ingest.routes import router as ingest_router
-    #   app.include_router(ingest_router)
+    # Area routers (§17.3): each area implements its API contract in
+    # anv/<area>/routes.py; registration here is the integration point
+    # seat 1 owns.
+    from anv.demo.routes import router as demo_router
+    from anv.ingest.routes import router as ingest_router
+    from anv.library.routes import router as library_router
+    from anv.organiser.routes import router as organiser_router
+    from anv.reader.routes import router as reader_router
+
+    app.include_router(ingest_router)
+    app.include_router(reader_router)
+    app.include_router(organiser_router)
+    app.include_router(library_router)
+    app.include_router(demo_router)
 
     @app.middleware("http")
     async def workspace_guard(request: Request, call_next):
