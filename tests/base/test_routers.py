@@ -5,14 +5,14 @@ from __future__ import annotations
 
 def test_all_area_routers_importable():
     from anv.demo.routes import router as demo_router
-    from anv.ingest.routes import make_router
+    from anv.ingest.routes import make_router as make_ingest
     from anv.library.routes import router as library_router
-    from anv.organiser.routes import router as organiser_router
-    from anv.reader.routes import router as reader_router
+    from anv.organiser.routes import make_router as make_organiser
+    from anv.reader.routes import make_router as make_reader
 
-    for r in (organiser_router, library_router, reader_router, demo_router):
-        assert r is not None
-    assert callable(make_router)
+    assert library_router is not None and demo_router is not None
+    assert callable(make_ingest) and callable(make_reader)
+    assert callable(make_organiser)
 
 
 def test_app_boots_with_routers(client):

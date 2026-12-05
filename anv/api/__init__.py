@@ -34,12 +34,12 @@ def create_app(store: Store) -> FastAPI:
     from anv.demo.routes import router as demo_router
     from anv.ingest.routes import make_router as make_ingest_router
     from anv.library.routes import router as library_router
-    from anv.organiser.routes import router as organiser_router
-    from anv.reader.routes import router as reader_router
+    from anv.organiser.routes import make_router as make_organiser_router
+    from anv.reader.routes import make_router as make_reader_router
 
     app.include_router(make_ingest_router(store), prefix="/api")
-    app.include_router(reader_router, prefix="/api")
-    app.include_router(organiser_router, prefix="/api")
+    app.include_router(make_reader_router(store), prefix="/api")
+    app.include_router(make_organiser_router(store), prefix="/api")
     app.include_router(library_router, prefix="/api")
     app.include_router(demo_router, prefix="/api")
 
