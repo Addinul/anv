@@ -553,6 +553,155 @@ search citations, approval + undo, demo workspace, lawyer's real use.
 **Left to the builder:** UI layout and styling within the premium/calm direction; exact prompts; threshold
 tuning on the golden set; audio format conversion for ASR.
 
+## 13. Clarifications (5 Dec, answers to ILMUcode's first read)
+
+1. **Deletion rule.** "Never deleted" applies to the **real** workspace only. Demo workspace rows and files are
+   disposable: the nightly reset and `POST /demo/reset` delete and re-seed everything with
+   `workspace_id = 'demo'`, and must never touch `real` rows or `data/real/`.
+2. **Code and test layout** (the shared-base person may refine, then everyone mirrors it):
+   ```
+   anv/            app package
+     api/  ilmu/  store/  ingest/  reader/  organiser/  library/  assistant/  digest/  demo/
+   web/            static PWA (vanilla JS + CSS)
+   tests/
+     base/         schema, ilmu wrapper, fake client, app start
+     area_a/  area_b/  area_c/  area_d/
+     fixtures/     recorded ILMU responses, sample made-up documents
+   ```
+3. **Model IDs are exact as written.** `bge-m3` and `bge-reranker` have no version suffix on ILMU's pricing
+   page; use those strings.
+4. **Rates for `est_rm`** (ILMU pricing page, 5 Dec 2026; RM). Keep them in one config table so they can be
+   updated:
+
+   | Model | Input /1M | Cached input /1M | Output /1M | Other |
+   |---|---|---|---|---|
+   | `ilmu-glm-5.3` | 5.15 | 0.95 | 16.05 | |
+   | `ilmu-glm-5.3-flash` | 0.55 | 0.10 | 1.85 | |
+   | `ilmu-mini-v3.3` | 0.20 | 0.02 | 1.20 | |
+   | `ilmu-vision-v1.3` | 1.60 | 0.16 | 4.80 | |
+   | `ilmu-v3.1` | 4.00 | 0.40 | 16.00 | |
+   | `ilmu-embedding-v1` | 0.40 | | | |
+   | `bge-m3` | 0.04 | | | |
+   | `bge-reranker` | 0.04 | | | |
+   | `ilmu-asr-v4.2` | | | | 0.0002 per second of audio |
+   | `ilmu-tts-v2.1` | | | | 0.08 per 1,000 characters |
+
+   Calls billed to plan quota are logged with `billing = 'plan'` and `est_rm` shown as what PAYG *would*
+   have cost, labelled as such in the panel.
+5. **Plan-quota check** is the first step of the shared-base session: one live `ilmu-glm-5.3-flash` call,
+   then the team checks the console's usage page and records the answer in BUILD_LOG.md.
+6. **BUILD_LOG "Who"**: first name + seat number (e.g. "Addin (seat 1)").
+7. Hosting and the golden set remain with the team (§12).
+
+## 14. Findings from the lawyer's real samples (5 Dec) — these override §8.3 where they differ
+
+The lawyer sent three judgments on quantum of bail, all **LexisNexis PDF exports** with a text layer (no OCR
+needed): *Soo Shiok Liong v PP* [1993] 2 MLJ 381 (reported, English), *Tengku Adnan v PP* [2019] MLJU 658
+(unreported, English with BM charges), *Eu Chai Huat lwn PP* [2021] MLJU 979 (unreported, fully BM). They are
+copyrighted law reports: private workspace only, never in the demo, repo or video (§8.10).
+
+**14.1 Two layouts the reader must handle**
+| | Reported (MLJ) | Unreported (MLJU) |
+|---|---|---|
+| Paragraph numbers | none | `[1]`, `[2]`… at line start, **often with no space after `]`** ("[1]Pemohon…") |
+| Pinpoint lawyers cite | the law-report page, from star markers `[*382]` … `[*389]` ("at 387") | the paragraph ("at [17]") |
+| Extra sections | Case Summary (catchwords, facts, **Held**, Per curiam), **Bahasa Malaysia summary**, Notes, **Cases referred to** (with treatment: refd, folld, not-folld), Legislation referred to, counsel, then the judgment | Header (court, judge, case no, date, counsel), then the judgment |
+
+- **Page 1 is a LexisNexis cover sheet** (date, job number, search terms): skip it; never index or show it.
+- Running headers ("Page 2 of 6", case name) and the footer are stripped before splitting.
+- Normalise text: replacement characters (`�` → quote), soft hyphens, broken words across lines.
+
+**14.2 Paragraphs and sections (replaces the §8.3 split rule)**
+- Numbered paragraphs: `(?m)^\s*\[(\d{1,4})\]\s*` (space after `]` optional). Only inside the judgment body:
+  the headnote's "(1) (2) (3)" lists are **not** paragraph numbers.
+- No numbered paragraphs (older reported cases): chunk the judgment body by blank lines into 80–300-word
+  passages.
+- Every passage stores: `section` (`headnote` | `held` | `bm_summary` | `cases_referred` | `judgment`),
+  `para_no` (or null), `report_page` (from the last `[*NNN]` seen, or null), `pdf_page`.
+- **Pinpoint shown to the user:** reported → "[1993] 2 MLJ 381 at 387"; unreported → "[2019] MLJU 658 at
+  [17]". The PDF page is used only to open "Show me" at the right place.
+- Quotes from `headnote`/`held`/`bm_summary` are labelled **"Headnote (publisher's summary)"**: lawyers cite the
+  judge's words, not the publisher's. Search ranks `judgment` passages above headnote passages when both match.
+
+**14.3 Citation graph (new, small, high value)**
+- Parse "Cases referred to" (name, citation, treatment) and in-text citations
+  (`\[\d{4}\]\s*\d*\s*(MLJU?|CLJ|AMR|MLRA|MLRH|CLJ Rep)\s*\d+` plus party names) into
+  `citations(from_document_id, cited_name, cited_citation, treatment, matched_document_id)`.
+- **Landmark** = cited most often by other judgments *in his library*. In the samples, *Soo Shiok Liong* is
+  cited by both later cases, and *Zulkifflee bin Hj Hassan v PP* by all three.
+- **"Cited but not in your library"**: e.g. *Manickam & Ors v PP* (1982) CLJ Rep 552, cited 4 times in *Eu Chai
+  Huat*. ANV lists these so he can download them from his subscription. This is the honest answer to "find
+  more recent cases": ANV never searches outside his files, but it shows exactly what to fetch next.
+
+**14.4 Research brief (new output of F6; his real questions need it)**
+His actual questions are research questions, not "find one case":
+1. How does quantum of bail work?
+2. What is the current practice on quantum of bail?
+3. What are the landmark cases on quantum of bail?
+4. Are there mitigating or aggravating factors for quantum of bail?
+5. Other applicable cases, especially recent reported Malaysian cases?
+
+and he said: compile and summarise everything in one place and highlight the important points. So smart search
+returns a **research brief** above the case list:
+```
+Quantum of bail — brief from 3 cases in your library
+Short answer   Bail secures attendance; it must be sufficient but not excessive or punitive (s 389 CPC).
+               [Soo Shiok Liong at 387] [Eu Chai Huat at [20]]
+Factors        ↑ raise: gravity of offence, non-bailable offence, risk of absconding …   ↓ lower: surrendered
+               passport, co-operated with police, presumption of innocence …   each with its source chip
+Landmark       Soo Shiok Liong v PP [1993] 2 MLJ 381 — cited by 2 of your cases
+Most recent    Eu Chai Huat lwn PP [2021] MLJU 979 (10 June 2021)
+Not in library Manickam & Ors v PP (1982) CLJ Rep 552 — cited 4×, worth downloading
+```
+Rules:
+- Built from the retrieved passages only (top ~20 after rerank); `ilmu-glm-5.3` (not flash: this is the hardest
+  reasoning task) writes it in his language, every sentence carrying one or more passage IDs.
+- A sentence whose passage IDs are not in the retrieved set is dropped. Shown quotes are checked verbatim
+  (§8.3 step 7). Case names, citations, dates and counts come from the database.
+- "Landmark", "Most recent" and "Not in library" sections are computed from the database (citation graph and
+  decision dates), not written by the model.
+- Each source chip opens "Show me" at that passage. "Copy brief" copies it with full citations.
+- One brief is about one LLM call over ~20 passages; budget ≈ 15K tokens on plan quota.
+
+**14.5 Golden set (first entries)**
+| Question | Must appear in top results |
+|---|---|
+| Factors for setting quantum of bail | Soo Shiok Liong (factors at 387–388) |
+| Landmark case on quantum of bail | Soo Shiok Liong (cited by 2) |
+| Prinsip jaminan tidak boleh menghukum (BM query) | Soo Shiok Liong and Eu Chai Huat |
+| Can the court drop the passport-surrender condition? | Tengku Adnan |
+| Current practice on quantum of bail | Eu Chai Huat (most recent) |
+More entries come as he sends more cases. Area B's skill must be updated from this section.
+
+## 15. Priority by what the client asked (5 Dec) — overrides §11's wave contents
+
+The client's own requests come first; extras we add are welcome but must never weaken them.
+
+**15.1 Library sorting (new use of F3).** The organiser also files **his judgments** by topic, taken from
+the headnote catchwords (e.g. "Criminal Procedure — Bail — Quantum of bail" →
+`Library/Criminal Procedure/Bail/Quantum of bail/`). Judgments without catchwords (most MLJU) get a topic path
+proposed by `ilmu-mini-v3.3` from the judgment text, shown as a card he can accept or change. This is his real
+use of sorting; client-file sorting stays in the demo workspace (§8.11).
+
+**15.2 Build order**
+| Tier | What | Who asked |
+|---|---|---|
+| **Wave 1 — his asks (live and used by him on 6 Dec)** | Upload judgments → topic sorting (15.1) → case summaries; research brief + case list with pinpoints (§14.4); landmark + "not in your library" (§14.3); Show me; demo workspace | The client |
+| **Wave 2 — his earlier asks (7 Dec)** | Client-file inbox, filing, matter briefs (demo); calendar + agenda + .ics; simple text digest; Runs on ILMU panel; PWA + Android share | The client (calendar, summaries, sorting), the team (digest, panel) |
+| **Extras (7 Dec, only after wave 2 passes)** | Voice notes, spoken briefing, waveform, list-of-authorities export | The team |
+
+**15.3 Rules for extras (so they never weaken his features)**
+1. **Built last.** No extra starts until wave 1's tests and golden set pass on the live URL.
+2. **Off the core path.** Extras live in their own modules behind a setting (`features.voice`,
+   `features.tts`, …). Turning one off, or it failing, changes nothing else.
+3. **Fail alone.** If TTS fails, the digest still goes out as text; if ASR fails, the voice button says so
+   and typing still works. An extra never blocks a page, a search or a filing.
+4. **No cost to speed.** Extras add no latency to upload, sorting or search (run them after the response,
+   or on demand).
+5. **Own budget.** Extras draw from their own daily RM cap, so they can't starve search or the reader.
+6. **Own tests.** Each extra has tests, and the full core suite still runs green with all extras switched off.
+7. **First to cut.** If anything in waves 1–2 is late, extras are dropped first.
+
 ### Calls Claude made (check while reading)
 - Build split: Claude specs/tests/reviews, ILMUcode writes code (§4.1).
 - Stack: FastAPI + SQLite + vanilla JS, no vector DB (§7.1).
