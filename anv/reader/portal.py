@@ -25,14 +25,21 @@ def looks_like_case_name(name: str | None) -> bool:
 def cover_party_line(text: str) -> str | None:
     """R4: the LexisNexis cover's own party line ('1. X lwn Y dan
     lain-lain,' before 'Client/Matter:') when the citation match picks a
-    cited case instead. IC/passport text is stripped."""
+    cited case instead. IC/passport text is stripped. Only meaningful
+    for LexisNexis exports (a cover sheet present)."""
+    if not re.search(r"Client/Matter|Job No|LexisNexis", text[:800],
+                     re.IGNORECASE):
+        return None          # portal files have no cover sheet
     m = re.search(r"^\s*\d+\.\s+(.+?)\s*$\nClient/Matter",
                   text, re.MULTILINE)
     if m:
         name = _clean_party(m.group(1))
         if looks_like_case_name(name):
             return name
-    head = text[:2000]
+    # fallback: the first line containing lwn/lawan/v with party-like
+    # words, within the COVER region only (the first ~8 lines: body text
+    # cites other cases that would otherwise win, R4)
+    head = text[:600]
     for line in head.splitlines():
         line = line.strip()
         m2 = re.match(r"^\d+\.\s+(.+?)(?:,\s*)?$", line)
@@ -47,7 +54,8 @@ def cover_party_line(text: str) -> str | None:
 
 def _clean_party(raw: str) -> str:
     name = re.sub(r"\(\s*No\.?\s*K/P\s*:?.*?\)", "", raw)
-    name = re.sub(r"\(\s*(?:PASSPORT|IC|No\.)[^)]*\)", "", name,
+    name = re.sub(r"\(\s*NO\.?\s*KP\s*:?.*?\)", "", name, flags=re.IGNORECASE)
+    name = re.sub(r"\(\s*(?:PASSPORT|IC|I/C|No\.)[^)]*\)", "", name,
                   flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", name).strip().rstrip(",")
 
@@ -71,41 +79,64 @@ def portal_case_name(text: str) -> str | None:
             if re.match(r"^(DALAM|IN THE|PERBICARAAN|RAYUAN|KES|COURT|"
                         r"MAHKAMAH|ANTARA|BETWEEN|NO\.|In the|Arrest|"
                         r"APPEAL|PERMOHONAN|SEMUDAH|ALASAN|GROUNDS|"
-                        r"Ringkasan|Summary)", ln, re.I):
+                        r"Ringkasan|Summary|Section|Act)", ln, re.I):
                 continue
+            if re.fullmatch(r"\d{1,3}", ln):
+                continue          # page-number line
             cleaned = _clean_party(re.split(r"…|\.\.\.", ln)[0])
             if cleaned:
                 out.append(cleaned)
         return out[0] if out else None
 
+    # case-number lines: 'PERBICARAAN JENAYAH NO.: X', 'KES JENAYAH: X',
+    # 'PERBICARAAN JENAYAH: BL-…' (colon form without NO), appeal headers
+    # NO: W-…' — a header word followed by a case number (R4)
     case_no_pat = re.compile(
-        r"^(PERBICARAAN|RAYUAN|PERMOHONAN|SEMUDAH|Kes)"
-        r"[^\n]*NO", re.I)
+        r"^(PERBICARAAN|RAYUAN|PERMOHONAN|SEMUDAH|KES|"
+        r"APPEAL|REVISION|APPLICATION)[^\n]{0,30}(:|NO)", re.I)
     case_no_pat2 = re.compile(
-        r"^[A-Z][A-Za-z ]{3,40}NO\.?\s*[:.]?\s*[A-Z0-9]")
+        r"^[A-Z][A-Za-z ]{3,40}(NO\.?\s*[:.]?\s*[A-Z0-9-]|:\s*[A-Z]{1,4}-)")
+    case_no_pat3 = re.compile(
+        r"^[A-Z]{2,}\s+NO\.?\s*[:.]?\s*[A-Z0-9-]")
+
+
+    # merge two-line markers: 'DI' + 'ANTARA' → 'DI ANTARA'
+    merged = []
+    for i, ln in enumerate(lines):
+        if ln.upper() == "DI" and i + 1 < len(lines) and \
+                lines[i + 1].upper().startswith("ANTARA"):
+            merged.append("DI ANTARA")
+        elif ln.upper().startswith("ANTARA") and i > 0 and \
+                lines[i - 1].upper() == "DI":
+            continue
+        else:
+            merged.append(ln)
+    lines = merged
 
     for i, ln in enumerate(lines):
-        if not (case_no_pat.match(ln) or case_no_pat2.match(ln)):
+        if not (case_no_pat.match(ln) or case_no_pat2.match(ln) or
+                case_no_pat3.match(ln)):
             continue
-        window = lines[i + 1:i + 20]
+        window = lines[i + 1:i + 30]
         # BETWEEN/ANTARA → AND/DAN or LAWAN
         for j, w in enumerate(window):
-            if w.upper() in ("BETWEEN", "ANTARA"):
+            if w.upper() in ("BETWEEN", "ANTARA", "DI ANTARA"):
                 after = window[j + 1:]
                 for k, w2 in enumerate(after):
-                    if w2.upper() in ("AND", "DAN", "LAWAN"):
+                    if w2.upper() in ("AND", "DAN", "LAWAN", "LWN"):
                         left = first_party(after[:k])
                         right = first_party(after[k + 1:])
                         if left and right:
                             return f"{left} v {right}"
                 break
-        # standalone LAWAN
+        # standalone LAWAN / LWN: the applicant sits between the case
+        # number and LAWAN (P14 shape), else above the number
         for j, w in enumerate(window):
-            if w.upper() == "LAWAN":
-                before = first_party(lines[max(0, i - 4):i])
+            if w.upper() in ("LAWAN", "LWN"):
+                left = first_party(window[:j]) or                     first_party(lines[max(0, i - 4):i])
                 right = first_party(window[j + 1:])
-                if right and before:
-                    return f"{before} v {right}"
+                if left and right:
+                    return f"{left} v {right}"
         # same-line 'X LAWAN Y'
         for w in window:
             m = re.match(r"^(.+?)\s+LAWAN\s+(.+?)\s*$", w)
@@ -121,11 +152,21 @@ def portal_case_name(text: str) -> str | None:
                 right = first_party(window[j + 1:])
                 if left and right:
                     return f"{left} v {right}"
+        # P14 shape: party lines directly ABOVE the case number, then
+        # LAWAN below it — the applicant comes before the number
+        for j, w in enumerate(window):
+            if w.upper() in ("LAWAN", "LWN"):
+                above = first_party(lines[max(0, i - 3):i])
+                below = first_party(window[j + 1:])
+                if above and below:
+                    return f"{above} v {below}"
+                break
         break
 
     m = re.search(r"^\s*(?:Summary of|Ringkasan)\s+(.+?)\s*$",
                   text, re.IGNORECASE | re.MULTILINE)
-    if m:
+    if m and re.search(r"\s(?:v\.|versus|lwn|lawan)\s",
+                       m.group(1), re.IGNORECASE):
         return _clean_party(m.group(1))
     return None
 

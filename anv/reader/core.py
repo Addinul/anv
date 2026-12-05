@@ -446,12 +446,18 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
     markers; the case name is built from them."""
     portal_case = _portal_case_name(text)
     cover_party = _cover_party_line(text)
-    own = re.search(
+    own = None
+    # the own-citation match must sit in the head region — body text
+    # cites dozens of cases and would otherwise win (R4, P9)
+    for m in re.finditer(
         r"([A-Z][^\n]{2,80}?)\s+(?:v\.?|lwn|versus|LAWAN)\s+([A-Z][^\n]{2,80}?)"
         r"\s*((?:\[\d{4}\]\s*(?:\d+\s+)?"
         r"(?:MLJU?|CLJ|AMR|MLRA|MLRH|CLJ\s*Rep|ANV-TEST)\s*\d+"
         r"|\(\d{4}\)\s*CLJ\s*Rep\s*\d+))",
-        text)
+        text):
+        if m.start() < 600:
+            own = m
+            break
     citation = None
     if own:
         citation = re.sub(r"\s+", " ", own.group(3))
@@ -479,17 +485,31 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
         return None, portal_case
     if cover_party:
         return None, cover_party
-    # last resort: the first 'X v Y' line in the head region (press
-    # summaries, no citation): a party line with no citation following
+    # last resort: the first 'X v Y' in the head region (press
+    # summaries, no citation), joining line-wrapped heads first so
+    # 'MARIA CHIN' + 'V KETUA PENGARAH ...' (P9 shape) matches
+    head = " ".join(text.splitlines()[:12])
+    m = re.search(
+        r"([A-Z][A-Za-z'&. ]{3,50}?)\s+V\s+([A-Z][A-Za-z'&. ]{3,60}?)"
+        r"(?=\s+(?:SUMMARY|GROUNDS|\[|\d|CHIEF|JUDGE|BETWEEN|$))", head)
+    if m:
+        left = m.group(1).strip()
+        # drop court-header words prefixing the first party (wrapped
+        # heads may carry 'JURISDICTION) CIVIL APPEAL NO: …' before it)
+        left = re.sub(
+            r"^.*?(?:JURISDICTION\)|MALAYSIA)\s*[A-Z()0-9:\- ]*?\s*", "",
+            left) if "JURISDICTION" in left or "MALAYSIA" in left else left
+        name = re.sub(r"\s+", " ", f"{left} v {m.group(2).strip()}")
+        return None, name
     for line in text.splitlines()[:40]:
-        m = re.match(
+        m2 = re.match(
             r"^\s*(?:\d+\.\s*)?([A-Z][^,;:\n]{3,70}?)\s+"
             r"(?:v\.?|lwn|versus|LAWAN)\s+"
             r"([A-Z][^,;:\n]{3,70}?)\s*$", line)
-        if m:
+        if m2:
             return None, re.sub(
                 r"\s+", " ",
-                f"{m.group(1).strip()} v {m.group(2).strip()}")
+                f"{m2.group(1).strip()} v {m2.group(2).strip()}")
     return None, None
 
 
