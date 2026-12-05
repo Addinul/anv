@@ -67,7 +67,7 @@ ILMU is the reason it works, in two ways: **ILMUcode builds it** (visible in com
 - Today is 5 Dec. Roughly 2.5 build days remain.
 
 ### Real User facts
-- Android phone (→ PWA share target works).
+- iPhone + Google Calendar (confirmed 5 Dec). No PWA share target on iOS: files go in by upload from the Files app.
 - Will share 20–50 public judgments he actually uses.
 - Agreed to take part and to use it before 7 Dec.
 
@@ -84,7 +84,7 @@ ILMU is the reason it works, in two ways: **ILMUcode builds it** (visible in com
 5. Voice notes (BM/Manglish/English) → proposed calendar entry / task / matter note → approve → spoken
    read-back.
 6. "Runs on ILMU" panel listing every AI call.
-7. Installable PWA on laptop and Android, including Android Share → ANV.
+7. Installable PWA on laptop and iPhone (Safari "Add to Home Screen").
 8. Demo workspace with made-up data for judges and the video.
 
 **Non-goals (this submission)**
@@ -130,9 +130,9 @@ Claude helped plan and review, and ILMUcode built it.
 |---|---|
 | Native Android app | Store review takes days; judges can't easily open it |
 | Desktop app | No live URL; judges must install |
-| **Installable web app (PWA)** ✔ | One URL for judges; laptop + phone; mic, audio, Android Share target |
+| **Installable web app (PWA)** ✔ | One URL for judges; laptop + iPhone; mic, audio |
 
-**Chosen: PWA (Claude's call; the team confirmed an Android Real User, which this relies on).**
+**Chosen: PWA (Claude's call). The Real User is on iPhone, so there is no share target; he uploads from Files.**
 
 ### 4.4 Search method
 | Option | Trade-off |
@@ -150,7 +150,7 @@ Claude helped plan and review, and ILMUcode built it.
 ### 5.1 Prototype (build by 7 Dec)
 | ID | Feature | One-line acceptance |
 |---|---|---|
-| F1 | Inbox + upload | PDF, DOCX, JPG/PNG up to 25 MB by drag-drop, file picker or Android Share; lands in Inbox within 2 s |
+| F1 | Inbox + upload | PDF, DOCX, JPG/PNG up to 25 MB by drag-drop or file picker (iPhone: Files app); lands in Inbox within 2 s |
 | F2 | Reader | Extracts text (OCR for scans), returns a validated JSON record, flags hidden instructions |
 | F3 | Filing with approval | Proposes Client › Matter › type; Approve moves it; Change lets him pick; undo restores it |
 | F4 | Matter briefs | Each matter shows an auto summary, parties, key dates, last update and its files, refreshed on every filing |
@@ -162,7 +162,7 @@ Claude helped plan and review, and ILMUcode built it.
 | F10 | Voice notes | Record → ILMU ASR → proposed actions → approve → spoken read-back |
 | F11 | Voice waveform | Premium animated wave while he speaks and while ANV speaks |
 | F12 | Runs on ILMU panel | Every AI call: time, feature, model, tokens, est. RM, plan/PAYG, latency, "processed in Malaysia", "content not stored" |
-| F13 | PWA | Installable; Android Share target accepts files |
+| F13 | PWA | Installable on laptop and iPhone (no share target on iOS) |
 | F14 | Demo workspace | "Try the demo" opens a seeded workspace of made-up matters and public judgments; resets nightly |
 | F15 | Audit + undo | Every action logged; file moves and calendar additions undoable |
 
@@ -187,7 +187,7 @@ feed link into Google Calendar, sets digest times and language, pastes nothing s
 set by us in the server config).
 *Output:* "Library ready: 47 judgments indexed. 2 need a look (scanned, low quality)."
 
-**U2. A client sends a file.** On Android: WhatsApp → Share → ANV (or laptop: drag into Inbox). Optionally
+**U2. A client sends a file.** On iPhone: save the PDF to Files, then Upload in ANV (laptop: drag into Inbox). Optionally
 he types who it's from.
 *Output (card):*
 ```
@@ -423,7 +423,7 @@ Replies in the language he used.
 - Proposal card → Approve → `ilmu-tts-v2.1` read-back ("Noted: …").
 - **Waveform:** Canvas 2D, 3–4 layered flowing waves with soft additive glow on a dark or light surface,
   driven by a Web Audio `AnalyserNode` on the mic (listening) or on the playing audio (speaking). States:
-  idle (slow breathing line), listening, thinking (gentle shimmer), speaking. 60 fps on a mid-range Android
+  idle (slow breathing line), listening, thinking (gentle shimmer), speaking. 60 fps on a recent iPhone
   phone; static line when `prefers-reduced-motion` is set. It should feel like Gemini Live's voice mode:
   premium, calm, never jittery.
 
@@ -489,7 +489,7 @@ shell only, never documents. HTTPS required (mic and install).
   - demo workspace cannot read real workspace rows.
 - **Golden search set** from the lawyer (§8.3).
 - **Live smoke test** (env flag): one call per ILMU model, confirms headers and logging.
-- **Manual checks before submit:** install PWA on an Android phone; share a PDF from WhatsApp; record a BM
+- **Manual checks before submit:** install the PWA on his iPhone (Safari); upload a PDF from Files; record a BM
   voice note; play a briefing; open the live URL in a private window as a judge would.
 
 ---
@@ -510,9 +510,10 @@ shell only, never documents. HTTPS required (mic and install).
 - `BUILD_LOG.md`: one line per ILMUcode session (who, goal, tokens, result) + a usage-stats screenshot.
 - README: what it is, who it's for, how ILMU builds and runs it, Claude's planning/review role, DAIyana credited
   as prior work, licences.
-- Video (≤2:00) outline: problem in his words (10 s) → share a WhatsApp PDF, card, approve (25 s) → search
-  "find the paragraph" + Show me (35 s) → BM voice note → read-back (20 s) → morning briefing audio (15 s) →
-  Runs on ILMU panel (10 s) → "built in 3 days with ILMUcode" + roadmap (5 s).
+- Video (≤2:00) outline (revised for §16): problem in his words (10 s) → drag PDFs into the Inbox, tags
+  appear (20 s) → "find files related to bail" → file card with tags and "Authority for" (25 s) → research
+  brief, mitigate/aggravate columns, Show me opens the cited page (35 s) → copy as submission outline (15 s)
+  → Runs on ILMU panel (10 s) → "built in 3 days with ILMUcode" + roadmap (5 s). Extras appear only if built.
 
 ---
 
@@ -701,6 +702,75 @@ use of sorting; client-file sorting stays in the demo workspace (§8.11).
 5. **Own budget.** Extras draw from their own daily RM cap, so they can't starve search or the reader.
 6. **Own tests.** Each extra has tests, and the full core suite still runs green with all extras switched off.
 7. **First to cut.** If anything in waves 1–2 is late, extras are dropped first.
+
+## 16. Client input, round 2 (5 Dec) — overrides §15.2 and earlier sections where they differ
+
+**What he said:** research output "will be the core/basis of the submission which will be expanded and
+supported by the relevant authority and reported cases… the research outcome will become the foundation of my
+submission to mitigate or aggravate to the court on… whether the accused's bail should be given or denied."
+He uses an **iPhone** and Google Calendar, and does not stress the calendar.
+
+**16.1 Tags, not copies.** A file can belong to many "folders". Each PDF is stored **once**; folders are
+**tag views**. Clicking a tag shows every file carrying it, like opening a folder.
+- Tag facets: **Topic** (hierarchical, from headnote catchwords: `Criminal Procedure › Bail › Quantum of
+  bail`), **Case** (short name: "Tengku Adnan"), **Party/person**, **Court**, **Year**, **Statute** (e.g.
+  "CPC s 389", "MACC Act s 16"), **Judge**, **Language**, and **Mine** (his own tags: Favourite, a matter, a
+  client — client sorting in the demo uses the same mechanism).
+- Sources: headnote parsing first (exact), then `ilmu-mini-v3.3` for what's missing, each tag stored with its
+  source and confidence. He can add or remove any tag; his edits are never overwritten.
+- Data model (adds to §7.4): `tags(id, workspace_id, facet, name, parent_id)`,
+  `document_tags(document_id, tag_id, source['headnote'|'ai'|'user'], confidence)`.
+- Disk layout simplifies to `data/<workspace>/files/<sha256>.pdf` plus the original name in the database.
+  (No duplicate files, so nothing can get out of sync.)
+
+**16.2 PDF only, dragged into the Inbox.** The prototype accepts PDFs only (his files have a text layer; OCR
+moves to extras). On a laptop he drags them in; on iPhone he uses "Upload" (Files app). Auto-watching the
+Downloads folder needs a desktop helper: roadmap, not this build. The Android share target (F13) is dropped;
+the PWA still installs on iPhone via Safari "Add to Home Screen".
+
+**16.3 Search by what's inside, see where it lives.** "Find me files related to bail" matches tags first
+(instant), then content (FTS5 + embeddings, §8.3). Each result shows: file name, case name and citation, its
+tags (= where it lives), and the matching snippet with pinpoint.
+
+**16.4 File card (click a result before opening the PDF)**
+```
+Tengku Adnan bin Tengku Mansor v PP  [2019] MLJU 658 · High Court KL · 25 Mar 2019
+Tags  [Criminal Procedure › Bail] [Bail conditions] [Passport surrender] [Tengku Adnan] [MACC Act s 16]
+Summary      Accused granted bail asked the court to drop the passport-surrender condition. Refused. …
+Authority for
+  • The court may impose conditions on bail and vary them — at [19]–[22]
+  • Character, means and standing of the accused may be relevant to bail — at [17], citing Anwar Ibrahim
+Cites (in your library)      Soo Shiok Liong [1993] 2 MLJ 381 · Zulkifflee …
+Cited by (in your library)   —
+[Open PDF]  [Add to research]
+```
+Tags are buttons that open that tag's view (the "folder"), not the file. "Authority for" lists the legal
+propositions this case can be cited for, each with a pinpoint and checked against the text (§14.4 rules).
+
+**16.5 The research brief is a submission foundation (refines §14.4).** Organised by **legal proposition**,
+each backed by authorities across his files ("connecting the dots"):
+```
+Quantum of bail — 3 cases in your library
+Principle   Bail secures attendance; it must not be excessive or punitive.
+            Established: Soo Shiok Liong [1993] 2 MLJ 381 at 387   Applied: Eu Chai Huat [2021] MLJU 979 at [20]
+For lower bail / granting (mitigate)            For higher bail / conditions (aggravate)
+• co-operated with police — Soo Shiok Liong at 388    • gravity of offence, non-bailable — Soo Shiok Liong at 387
+• surrendered passport — Soo Shiok Liong at 388       • risk of absconding — Soo Shiok Liong at 387; Tengku Adnan at [18]
+Landmark · Most recent · Not in your library  (from the citation graph, §14.3)
+[Copy as submission outline]   [Export .docx]
+```
+- The mitigate/aggravate split follows his own words; each point is a proposition + authorities + pinpoint +
+  short verified quote.
+- **Submission outline export** (copy and `.docx`) is promoted from extra to wave 2: it is his stated end
+  product. Format: heading per proposition, the point in one sentence, then each authority as
+  "*Case name* [citation] at pinpoint: 'quote'".
+
+**16.6 Build order (replaces §15.2)**
+| Tier | What |
+|---|---|
+| **Wave 1 — his asks (6 Dec, he uses it)** | PDF Inbox → reader → tags + tag views (16.1) → file cards with "Authority for", cites / cited by (16.4) → search with "where it lives" (16.3) → research brief by proposition with mitigate/aggravate split + copy outline (16.5) → Show me → demo workspace |
+| **Wave 2 (7 Dec)** | .docx submission outline; landmark / most recent / not-in-library; client-file tagging in the demo; Runs on ILMU panel; PWA install (iPhone) |
+| **Extras (§15.3 rules)** | Calendar + agenda + .ics + digests (he doesn't stress it); voice notes; spoken briefing; waveform; OCR for scans |
 
 ### Calls Claude made (check while reading)
 - Build split: Claude specs/tests/reviews, ILMUcode writes code (§4.1).
