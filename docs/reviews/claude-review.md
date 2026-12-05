@@ -9,13 +9,28 @@ verifying the fix.
 Severity: **BLOCKER** = fix before any new feature work; **MAJOR** = fix before the phase is called
 done; **MINOR** = fix when convenient.
 
-Last reviewed commit: `3b4cc06` (Phase 1)
+Last reviewed commit: `1e08f8c` (Phase 2a–2c)
+
+## Tick log
+- 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
+  Real-IC leak found (R2). Reader/golden scripts not committed yet, so no real-file run this tick.
 
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
 No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
+
+- **R2 — BLOCKER — OPEN.** The NRIC used as the strict/spaced masking example (the one at the lines listed
+  below) is a **real person's** number — it is printed in public judgment P20. Don't repeat it anywhere,
+  including commit messages. It came from Claude's own spec example (now removed from §18 — Claude's mistake) and was
+  copied into: `AGENTS.md:38`, `anv/reader/core.py:89-90`, `tests/area_a/test_reader_core.py:190,193`,
+  `tests/base/test_fixtures.py:119,121`, `tests/fixtures/make_fixtures.py:334` and the generated
+  `tests/fixtures/s06_court_portal_footer.pdf`. Done when: every occurrence is replaced with a fictional
+  number such as `991231-99-0001` / `991231 – 99 – 0001` (state code 99 doesn't exist), s06 is regenerated,
+  tests still green, and `git grep` for that number (strict or spaced) returns nothing. (The other two IC-like numbers in the fixtures,
+  811225-… and 870916-…, were checked against all 41 real PDFs and are fictional — fine.) Do not rewrite git
+  history; the user decides that.
 
 - **R1 — MAJOR — OPEN.** The local `.env` now holds a working `ILMU_API_KEY` (checked: `GET /v1/models`
   returns 200), but nothing loads it: `anv/config.py` says ".env is loaded by the runner", and no runner does.

@@ -894,8 +894,9 @@ Rules:
   originality of this document via eFILING portal`, often spliced mid-sentence in the extracted text. Strip it
   before splitting paragraphs and quoting; its timestamp is the filing time, **never the decision date** (that
   is at the end: "Dated …" / "Bertarikh …"). Same rule as the LexisNexis export date.
-- **ID masking must match loose formats.** Some judgments print NRIC as `740602 – 08 – 5027` (spaces, en
-  dashes), not only `740602-08-5027`. Mask both, and passport numbers near "passport" / "pasport" / "paspot".
+- **ID masking must match loose formats.** Some judgments print NRIC as `NNNNNN – NN – NNNN` (spaces, en
+  dashes), not only `NNNNNN-NN-NNNN`. Tests use fictional numbers only (e.g. `991231 – 99 – 0001`; state code
+  99 does not exist), never a number copied from a real judgment. Mask both, and passport numbers near "passport" / "pasport" / "paspot".
 
 ### Calls Claude made (check while reading)
 - Build split: Claude specs/tests/reviews, ILMUcode writes code (§4.1).
