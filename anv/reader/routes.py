@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from anv.ilmu import IlmuWrapper, make_client
+from anv.ilmu import (AIUnavailable, FRIENDLY_PAUSED_MESSAGE, IlmuWrapper, make_client)
 from anv.reader.pipeline import ReaderPipeline
 from anv.store import Store, WORKSPACES
 
@@ -22,12 +22,22 @@ def make_router(store: Store) -> APIRouter:
         if workspace not in WORKSPACES:
             raise HTTPException(404, "unknown workspace")
         # client built lazily: no key needed until an AI call happens
-        w = IlmuWrapper(make_client(), store, workspace)
+        try:
+            w = IlmuWrapper(make_client(), store, workspace)
+        except AIUnavailable as exc:
+            return _friendly(exc)
         pipeline = ReaderPipeline(store, w)
         try:
             reading = pipeline.process(workspace, document_id)
         except KeyError:
             raise HTTPException(404, "not found")
+        def _friendly(exc):
+            from fastapi.responses import JSONResponse
+            return JSONResponse(
+                status_code=503,
+                content={"detail": FRIENDLY_PAUSED_MESSAGE,
+                         "reason": exc.reason})
+
         return {
             "document_id": document_id,
             "status": "processed" if not reading.suspicious_instructions

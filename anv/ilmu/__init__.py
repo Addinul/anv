@@ -28,11 +28,17 @@ def make_client(api_key: str | None = None):
     """The only way areas construct an ILMU client.
 
     OpenAI SDK, base_url https://api.ilmu.ai/v1, ILMU_API_KEY from env,
-    default no-capture header, timeout and retries.
+    default no-capture header, timeout and retries. Raises AIUnavailable
+    when no key is configured (callers show the friendly message, never
+    a raw SDK error — §8.10).
     """
     from openai import OpenAI
 
     key = api_key if api_key is not None else os.environ.get("ILMU_API_KEY", "")
+    if not key:
+        raise AIUnavailable("credit",
+                            "ILMU_API_KEY is not configured on this"
+                            " deployment")
     return OpenAI(
         api_key=key,
         base_url=BASE_URL,

@@ -2,17 +2,37 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ANV</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ANV — private research workspace</title>
 <link rel="stylesheet" href="/css/anv.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
 </head>
 <body>
-<header>
-  <h1>ANV</h1>
-  <p class="tagline">Private research workspace · runs on ILMU</p>
-</header>
-<main>
-  <p>Shared base is up. Area UIs (Inbox, Library, Research) land with their waves.</p>
-</main>
+<div id="app" class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">ANV</span>
+      <span class="brand-sub" id="workspace-label">demo</span>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#/inbox" data-route="inbox">Inbox</a>
+      <a href="#/library" data-route="library">Library</a>
+      <a href="#/research" data-route="research">Research</a>
+    </nav>
+    <div class="sidebar-foot">
+      <button class="btn subtle" id="ws-toggle" hidden>Sign in</button>
+    </div>
+  </aside>
+  <main class="main" id="main">
+    <noscript>ANV needs JavaScript.</noscript>
+    <div id="screen" class="screen"></div>
+  </main>
+</div>
+<script type="module" src="/js/app.js"></script>
 </body>
 </html>

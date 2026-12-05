@@ -31,8 +31,8 @@ def make_router(store: Store, client_factory=None) -> APIRouter:
         _check(workspace)
         if not q.strip():
             raise HTTPException(422, "query required")
-        s = Search(store, _wrapper(workspace))
         try:
+            s = Search(store, _wrapper(workspace))
             hits = s.search(workspace, q, limit=limit)
         except AIUnavailable as exc:
             return JSONResponse_friendly(exc)
@@ -50,8 +50,8 @@ def make_router(store: Store, client_factory=None) -> APIRouter:
     def index(workspace: str, document_id: int | None = None):
         """Embed paragraphs of processed documents; status → indexed."""
         _check(workspace)
-        indexer = Indexer(store, _wrapper(workspace))
         try:
+            indexer = Indexer(store, _wrapper(workspace))
             n = indexer.index(workspace, document_id)
         except AIUnavailable as exc:
             return JSONResponse_friendly(exc)
