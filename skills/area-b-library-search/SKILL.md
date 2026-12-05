@@ -6,15 +6,19 @@ Owner: one team member on their own ILMUcode seat. Read the spec sections below 
 
 - **Contract:** judgments uploaded in bulk are read, summarised and split into passages **with
   layout awareness** (§14.1–14.2), never with approval cards; smart search takes a BM or English
-  research question and returns a **research brief** above the case list (§14.4) with pinpoints,
-  landmark and "not in your library" sections, and can never invent a case, citation or quote;
-  "Show me" opens the judgment at the cited passage, highlighted.
+  research question and returns a **research brief organised by legal proposition** above the case
+  list (§14.4, §16.5), with pinpoints, mitigate/aggravate split, landmark and "not in your
+  library" sections, and can never invent a case, citation or quote; **search matches tags first
+  (instant), then content** (§16.3); the file card shows "Authority for", cites and cited-by before
+  the PDF is opened (§16.4); "Show me" opens the judgment at the cited passage, highlighted.
 - **Files it owns:** `anv/library/` (bulk judgment ingest, normalisation, layout handling,
   passage splitting, sections, FTS5 + embedding index, hybrid search, rerank, research brief,
-  citation graph, similar-names), the "Show me" viewer page under `web/`, and tests under
-  `tests/area_b/` (fixtures: recorded ILMU responses, made-up sample documents — §13.2 layout).
-- **Wave 1 (§15.2 — client's ask, live 6 Dec):** upload judgments → case summaries → research
-  brief + case list with pinpoints → landmark + "not in your library" → Show me.
+  citation graph, similar-names), the file-card and "Show me" viewer pages under `web/`, and tests
+  under `tests/area_b/` (fixtures: recorded ILMU responses, made-up sample documents — §13.2 layout).
+- **Wave 1 (§16.6 — his asks, live 6 Dec):** PDF Inbox → reader → tags + tag views → file cards
+  with "Authority for", cites/cited-by → search with "where it lives" → research brief by
+  proposition with mitigate/aggravate split + copy outline → Show me → demo workspace. Wave 2
+  (§16.6): .docx submission outline export; landmark / most recent / not-in-library in the UI.
 
 ## Reading the two layouts (§14.1)
 
@@ -74,18 +78,41 @@ Owner: one team member on their own ILMUcode seat. Read the spec sections below 
   (e.g. *Manickam & Ors v PP* (1982) CLJ Rep 552, cited 4× in *Eu Chai Huat*). ANV never searches
   outside his files — it shows exactly what to fetch next.
 
-## Research brief (§14.4 — his questions are research questions, not "find one case")
+## Search by what's inside, see where it lives (§16.3)
 
+- "Find me files related to bail" matches **tags first (instant)**, then content (FTS5 +
+  embeddings, §8.3).
+- Each result shows: file name, case name and citation, **its tags (= where it lives)**, and the
+  matching snippet with pinpoint.
+
+## File card (§16.4 — click a result before opening the PDF)
+
+- Shows: case name + citation · court · decision date; tags as **buttons that open that tag's
+  view** (the "folder"), not the file; summary; **"Authority for"** — the legal propositions this
+  case can be cited for, each with a pinpoint and checked against the text (§14.4 rules);
+  **Cites / Cited by (in your library)** from the citation graph; `[Open PDF]` and
+  `[Add to research]` actions.
+
+## Research brief as a submission foundation (§16.5 — refines §14.4)
+
+His words: the research outcome is the foundation of his submission to mitigate or aggravate on
+whether bail should be given or denied. So:
+
+- Organised by **legal proposition**, each backed by authorities across his files ("connecting
+  the dots"): Principle lines with Established/Applied authorities, then a
+  **For lower bail / granting (mitigate)** vs **For higher bail / conditions (aggravate)** split —
+  his own words — each point a proposition + authorities + pinpoint + short verified quote.
 - Built from the retrieved passages only (top ~20 after rerank); **`ilmu-glm-5.3`** (not flash —
   hardest reasoning task) writes it in his language, every sentence carrying one or more passage
   IDs. One brief ≈ one LLM call over ~20 passages; budget ≈ 15K tokens on plan quota.
-- Sections: Short answer (with source chips), Factors (↑ raise / ↓ lower, each with its source
-  chip), Landmark, Most recent, Not in library.
 - A sentence whose passage IDs are not in the retrieved set is dropped. Shown quotes are checked
   verbatim (§8.3 step 7). Case names, citations, dates and counts come from the database.
-- "Landmark", "Most recent" and "Not in library" are computed from the database (citation graph,
-  decision dates), never written by the model.
-- Each source chip opens "Show me" at that passage. "Copy brief" copies it with full citations.
+- "Landmark", "Most recent" and "Not in your library" are computed from the database (citation
+  graph, decision dates), never written by the model.
+- Each source chip opens "Show me" at that passage.
+- **Submission outline export (promoted to Wave 2):** copy and `.docx`. Format: heading per
+  proposition, the point in one sentence, then each authority as "*Case name* [citation] at
+  pinpoint: 'quote'".
 
 ## Tests that prove it works (spec §9 + §14.5)
 
@@ -103,8 +130,15 @@ All with the fake ILMU client unless marked live.
 - Citation graph: "Cases referred to" and in-text citations parsed into `citations`; landmark
   computed as most-cited in his library; "not in your library" lists cited-but-unmatched cases.
 - Research brief: built only from retrieved passage IDs (a sentence with unknown IDs is dropped);
-  Landmark/Most recent/Not-in-library values match the database; quote verification drops altered
-  quotes.
+  organised by legal proposition; Landmark/Most recent/Not-in-library values match the database;
+  quote verification drops altered quotes; mitigate/aggravate points carry pinpoint + verified
+  quote.
+- Tag-first search (§16.3): a tag match returns instantly without any AI call; results show tags
+  and snippet with pinpoint; a content search also runs when tags don't match.
+- File card (§16.4): tags are buttons opening the tag view; "Authority for" propositions are
+  checked against the text; Cites/Cited by come from the citation graph.
+- Submission outline (§16.5): export format has a heading per proposition, one-sentence point,
+  authorities as "*Case name* [citation] at pinpoint: 'quote'".
 - **Golden set (§14.5, first entries — more as he sends cases):**
 
 | Question | Must appear in top results |
