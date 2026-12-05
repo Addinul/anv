@@ -9,7 +9,7 @@ verifying the fix.
 Severity: **BLOCKER** = fix before any new feature work; **MAJOR** = fix before the phase is called
 done; **MINOR** = fix when convenient.
 
-Last reviewed commit: `e36642a` (R4–R8 fixes)
+Last reviewed commit: `db1d309` (open-list sweep)
 
 ## Tick log
 - 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
@@ -33,64 +33,49 @@ Last reviewed commit: `e36642a` (R4–R8 fixes)
   file in fix order, tests + commit per item, no new features, stop only when no OPEN BLOCKER/MAJOR remain".
   ILMUcode started working again.
 
+- 03:55 — 7 new commits (R1, R9, R10, R4, R5, R7+R6-minor, log); full suite green; no nudge.
+  **Live golden set on his 11 files: 6/6 pass** (real embeddings + reranker + BM rewrite; RM0.0557, 21 calls).
+  Reader re-run: case names right on 11/11 genuine and 21/22 public; every text file has 26–318 passages; no
+  ID number in any stored name. One regression found (R11).
+
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
 No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
-Fix order: R1, R9, R10, R4, R5 (MAJOR), then R7. No new features until these are done.
+Fix order: R11 (MAJOR), then R12.
 
-- **R9 — MAJOR — OPEN. The golden set never touches real retrieval.** `scripts/golden_set.py:30` always
-  uses `FakeIlmuClient`, so "real Genuine 5/6" measures only the FTS path with fake vectors and no
-  reranker — it says nothing about the search the lawyer will use. Done when (after R1): `golden_set.py
-  --live` loads `.env`, embeds the folder with `ilmu-embedding-v1`, runs the §14.5 questions through the
-  real hybrid search + `bge-reranker` (BM question through the real rewrite model), prints per question the
-  top-5 case names and pass/fail, and the cost from `ai_calls`. Run it on "Case Files Genuine" and record
-  the score in BUILD_LOG. Keep the fake mode for CI.
+- **R11 — MAJOR — OPEN. Regression from the R5 fix: `[n]` paragraph numbers are being lost.** Count of
+  passages carrying a `para_no`, before → after `9dbacb6`: Tengku Adnan 40 → 23, Eu Chai Huat 42 → 8,
+  Ng Chia Wei 45 → 30, Jamboi 39 → 21, Kompleks Perkayuan 141 → 93; public P1 61 → 44, P5 86 → 70,
+  P11 22 → 9, P13 49 → 30. Splitting a long `[n]` paragraph into smaller passages is fine, but **every piece
+  must keep its paragraph's `para_no`** (and its star page), otherwise pinpoints like "at [17]" and Show me
+  break for those paragraphs. Done when: no `[n]` paragraph present in the text is missing from the
+  passages' `para_no` values (add a test: count distinct `[n]` markers in the cleaned text = count of
+  distinct `para_no`s), the counts above are back at or above their "before" values, and the live golden
+  set still passes 6/6.
 
-- **R10 — MAJOR — OPEN. Demo seed uses folder names as topic tags.** `scripts/seed_demo.py:79-85` (offline
-  mode) turns the folder name into a topic tag. Our folders are `bail`, `criminal-other`, `distractors`,
-  `scanned-ocr-only`, `civil-procedure`, `defamation` — judges would see tags like "distractors" and
-  "scanned-ocr-only", and the demo wouldn't show ANV's real tagging (§15.1, §16.7: topics come from the
-  documents). Done when: the demo is seeded only through the real pipeline (catchwords + AI tags +
-  embeddings, i.e. `--live`), folder names never become tags, scanned files land as `needs_ocr` (R8), and
-  the offline mode is either removed or used only for tests with synthetic files.
-
-- **R4 — MAJOR — OPEN (part done).** Now right: all 11 genuine files; public P1, P3–P6, P7, P10, P12,
-  P15, P16, P18–P20, P24–P26. Still wrong: **P13** (gets *Arjunan*, a cited case), **P14** ("1 v PENDAKWA
-  RAYA" — first party is the applicant), **P17** (a statute fragment), **P21–P23** (all three get
-  *Balachandran*, a cited case — the real parties are in the `DI ANTARA … LWN …` header), **P9** ("GROUNDS OF
-  JUDGMENT OF"). **P11's stored name still contains the accused's IC number** — strip `(NO KP: …)` /
-  `(No. K/P: …)` / `(IC NO. …)` from party names before storing. Done when those 7 are right (the §18 AI
-  fallback is fine for the hard ones) and no stored case name contains an ID number.
-
-- **R5 — MAJOR — OPEN (part done).** `[n]` detection fixed (Ng Chia Wei 45, Jamboi 39, Kompleks 141
-  numbered) and portal files now split well. Still coarse: the **star-page-only** LexisNexis judgments —
-  Soo Shiok Liong, Bandar Builder, Raja Zainal Abidin — 16 passages each; Malayan United Finance 21; Asia
-  Commercial Finance 37. Soo Shiok Liong is the landmark the golden set expects at "at 387–388", so its
-  passages must be paragraph-sized. Done when each of these has ≥ 40 passages, split at the original
-  paragraph breaks (LexisNexis text has a blank line or an indented first line between paragraphs), each
-  carrying its `[*NNN]` page.
-
-- **R6 — DONE (`16252a4`).** Catchwords become a clean topic path (e.g. Civil Procedure › Res judicata ›
-  Cause of action estoppel). MINOR follow-up: drop long tails that are questions or holdings ("Sama ada …",
-  "Whether …", "… given in first proceeding") from tags.
-
-- **R7 — MINOR — OPEN (check).** `reader_report.py` still lists each genuine file's own name as its first
-  citation. If self-citations are filtered when rows are written, make the report show the filtered list
-  so the check is honest; if not, filter them.
-
-- **R8 — DONE except one.** Scanned files get `needs_ocr`. P8 (Goh Leong Yong) still has no decision
-  date — MINOR.
-
-- **R1 — MAJOR — OPEN (still).** Nothing loads `.env` yet (no loader in `anv/`, `scripts/`,
-  requirements). Without it `scripts/golden_set.py` and local runs have no ILMU key. Done when: a small
-  loader (python-dotenv pinned, or a 10-line parser) runs for local scripts and the app, **never overrides
-  variables already set** (Azure app settings win), never prints the key, and is skipped in tests. Run the
-  golden set with it.
+- **R12 — MINOR — OPEN. Leftovers.** (a) P14's stored name has the e-filing timestamp in the respondent
+  slot ("… v 29/04/20…") — strip the footer before parsing parties. (b) P8's name starts with "Summary of".
+  (c) Raja Zainal Abidin still lists itself as its first citation. (d) Some cited-case names carry the
+  sentence before them (e.g. Tengku Adnan's first citation starts "Thus in the case of …"; Eu Chai Huat's
+  starts "Adalah wajar Mahkamah meneliti …") — trim to the case name so cited-by matching and "not in your
+  library" read cleanly. (e) P8 decision date still missing.
 
 ## Done
+
+- **R1 — DONE (`5ccd908`).** `anv/env.py` loads `.env`, never overrides existing variables, never prints;
+  tested.
+- **R4 — DONE (`2ad56e5`).** Names right on 11/11 genuine, 21/22 public (P14 leftover → R12); IDs stripped
+  from stored names.
+- **R5 — DONE (`9dbacb6`), with regression R11.** Star-page-only judgments now 46–246 passages (Soo Shiok
+  Liong 46).
+- **R6 — DONE (`16252a4`, tails `6871710`).** Catchwords form a clean topic path.
+- **R7 — mostly DONE (`6871710`).** Self-citations filtered except one file (→ R12).
+- **R8 — DONE.** Scanned files get `needs_ocr` (P8 date → R12).
+- **R9 — DONE (`647eed3`).** `golden_set.py --live` runs real retrieval: 6/6, RM0.0557.
+- **R10 — DONE (`fc2472c`).** Demo seed goes through the real pipeline only; no folder-name tags.
 
 - **R2 — BLOCKER — DONE (`2f39aae`).** The real NRIC from the masking examples is gone from HEAD
   (`git grep` finds nothing); fixtures use a fictional number. It remains in older commits — the user
