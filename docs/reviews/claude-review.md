@@ -9,7 +9,7 @@ verifying the fix.
 Severity: **BLOCKER** = fix before any new feature work; **MAJOR** = fix before the phase is called
 done; **MINOR** = fix when convenient.
 
-Last reviewed commit: `5f80b26` (Phase 2d + Phase 3a; Phase 3a reviewed next tick)
+Last reviewed commit: `748797e` (Phase 3b + Phase 4)
 
 ## Tick log
 - 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
@@ -18,6 +18,10 @@ Last reviewed commit: `5f80b26` (Phase 2d + Phase 3a; Phase 3a reviewed next tic
   Ran `scripts/reader_report.py` on both real folders: LexisNexis set mostly right (all 11 citations,
   courts and decision dates correct; export date never used); court-portal set weak → R4–R8.
   **Phase 2 is not done yet** — BUILD_LOG says "verified on real folders", but R4–R6 are MAJOR.
+- 02:23 — 5 new commits (3b golden set, Phase 3 log, Phase 4 screens + demo seed + README, Phase 4 log);
+  167/167 green on HEAD; no nudge (R5 work in progress in `anv/reader/core.py`). Web screens escape
+  document text before inserting HTML (good). New R9, R10. **Phase 4 is not done** while R1, R4–R6, R9,
+  R10 are open — please work through the open list before polishing anything else.
 
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
@@ -25,7 +29,23 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
-Fix order: R1, R4, R5, R6 (MAJOR) before more Phase 3/4 features, then R7, R8.
+Fix order: R1, R4, R5, R6, R9, R10 (MAJOR), then R7, R8. No new features until these are done.
+
+- **R9 — MAJOR — OPEN. The golden set never touches real retrieval.** `scripts/golden_set.py:30` always
+  uses `FakeIlmuClient`, so "real Genuine 5/6" measures only the FTS path with fake vectors and no
+  reranker — it says nothing about the search the lawyer will use. Done when (after R1): `golden_set.py
+  --live` loads `.env`, embeds the folder with `ilmu-embedding-v1`, runs the §14.5 questions through the
+  real hybrid search + `bge-reranker` (BM question through the real rewrite model), prints per question the
+  top-5 case names and pass/fail, and the cost from `ai_calls`. Run it on "Case Files Genuine" and record
+  the score in BUILD_LOG. Keep the fake mode for CI.
+
+- **R10 — MAJOR — OPEN. Demo seed uses folder names as topic tags.** `scripts/seed_demo.py:79-85` (offline
+  mode) turns the folder name into a topic tag. Our folders are `bail`, `criminal-other`, `distractors`,
+  `scanned-ocr-only`, `civil-procedure`, `defamation` — judges would see tags like "distractors" and
+  "scanned-ocr-only", and the demo wouldn't show ANV's real tagging (§15.1, §16.7: topics come from the
+  documents). Done when: the demo is seeded only through the real pipeline (catchwords + AI tags +
+  embeddings, i.e. `--live`), folder names never become tags, scanned files land as `needs_ocr` (R8), and
+  the offline mode is either removed or used only for tests with synthetic files.
 
 - **R4 — MAJOR — OPEN. Case name and court are wrong on most court-portal files.** In the reader report on
   "Case Files Public" (22 text-layer files), the case name is a sentence fragment or a cited case in ~15
