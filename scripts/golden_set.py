@@ -1,16 +1,13 @@
 """Golden set runner (§14.5, §8.3): expected cases must appear in top 5.
 
 Usage:
-    .venv/Scripts/python scripts/golden_set.py [FOLDER]
+    .venv/Scripts/python scripts/golden_set.py [FOLDER] [--live] [--db PATH]
 
-Builds a temporary workspace from FOLDER's PDFs (default: the synthetic
-fixtures; set ANV_SAMPLES_DIR or pass 'Case Files Genuine' for the real
-run — files are read locally, never committed), processes + indexes them
-with the fake ILMU client (no network), and runs the golden questions.
-A distractor check verifies that a real match outranks a mere distractor
-when one is seeded (synthetic mode).
-
-Exit code 0 = all golden questions pass.
+Default (no --live): the fake ILMU client — CI-safe, measures the FTS
+path only. --live (R9): loads .env (R1), embeds with ilmu-embedding-v1,
+runs the questions through the real hybrid search + bge-reranker (BM
+queries through the real rewrite model), and prints the cost from
+ai_calls. Real folders are read locally and never committed.
 """
 
 from __future__ import annotations
@@ -30,7 +27,6 @@ from anv.store import Store  # noqa: E402
 from tests.conftest import FakeIlmuClient  # noqa: E402
 
 # §14.5 entries (bail topic; the golden set must grow to 3+ topics — §16.7).
-# The synthetic equivalents use the fictional fixtures.
 GOLDEN_SYNTHETIC = [
     {"question": "setting aside a judgment obtained by fraud",
      "expect": "Fictional Pioneer"},
@@ -56,13 +52,23 @@ GOLDEN_REAL = [
 ]
 
 
-def build_workspace(folder: Path) -> tuple[Store, IlmuWrapper]:
-    tmp = Path(tempfile.mkdtemp(prefix="anv-golden-"))
+def build_workspace(folder: Path, live: bool = False
+                    ) -> tuple[Store, IlmuWrapper]:
+    """Process + index the folder. live=True (R9) uses the real ILMU API:
+    AI tags for catchword-less docs, ilmu-embedding-v1 vectors. The
+    default fake client keeps CI offline."""
+    tmp = Path(tempfile.mkdtemp(prefix="anv-golden-live-" if live
+                                else "anv-golden-"))
     store = Store(tmp / "golden.db")
     with store.connect(write=True) as db:
         store.init_schema(db)
-    fake = FakeIlmuClient()
-    wrapper = IlmuWrapper(fake, store, "demo")
+    if live:
+        from anv.env import load_env
+        from anv.ilmu import make_client
+        load_env()
+        wrapper = IlmuWrapper(make_client(), store, "demo")
+    else:
+        wrapper = IlmuWrapper(FakeIlmuClient(), store, "demo")
     pipeline = ReaderPipeline(store, wrapper)
 
     seen: set[str] = set()
@@ -85,26 +91,31 @@ def build_workspace(folder: Path) -> tuple[Store, IlmuWrapper]:
     return store, wrapper
 
 
-def run(store: Store, wrapper: IlmuWrapper, folder: Path) -> int:
+def run(store: Store, wrapper: IlmuWrapper, folder: Path,
+        live: bool = False) -> int:
     import httpx
 
-    # stub rerank so nothing hits the network
-    class FakeResponse:
-        status_code = 200
-        text = ""
-        headers = {}
-        docs = []
+    if not live:
+        # stub rerank so nothing hits the network (fake mode only)
+        class FakeResponse:
+            status_code = 200
+            text = ""
+            headers = {}
+            docs = []
 
-        def json(self):
-            return {"results": [{"index": i, "relevance_score": 0.9}
-                                for i in range(len(self.docs))]}
+            def json(self):
+                return {"results": [{"index": i, "relevance_score": 0.9}
+                                    for i in range(len(self.docs))]}
 
-    orig_post = httpx.post
-    def fake_post(url, json=None, headers=None, timeout=None):
-        resp = FakeResponse()
-        resp.docs = json.get("documents", []) if json else []
-        return resp
-    httpx.post = fake_post
+        def fake_post(url, json=None, headers=None, timeout=None):
+            resp = FakeResponse()
+            resp.docs = json.get("documents", []) if json else []
+            return resp
+
+        orig_post = httpx.post
+        httpx.post = fake_post
+    else:
+        orig_post = None
     try:
         search = Search(store, wrapper)
         golden = GOLDEN_REAL if folder.name != "fixtures" else GOLDEN_SYNTHETIC
@@ -119,15 +130,41 @@ def run(store: Store, wrapper: IlmuWrapper, folder: Path) -> int:
             print(f"        top 5:  {names}")
             passed += ok
         total = len(golden)
-        print(f"\n{passed}/{total} golden questions pass")
+        mode = "LIVE" if live else "fake"
+        print(f"\n{passed}/{total} golden questions pass ({mode})")
+        if live:
+            with store.connect() as db:
+                cost = db.execute(
+                    "SELECT COALESCE(SUM(est_rm), 0), COUNT(*) FROM"
+                    " ai_calls").fetchone()
+            print(f"cost: RM{cost[0]:.4f} across {cost[1]} ILMU calls"
+                  " (from ai_calls)")
         return 0 if passed == total else 2
     finally:
-        httpx.post = orig_post
+        if orig_post is not None:
+            httpx.post = orig_post
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else \
-        ROOT / "tests" / "fixtures"
-    folder = folder if folder.is_absolute() else ROOT / folder
-    store, wrapper = build_workspace(folder)
-    sys.exit(run(store, wrapper, folder))
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("folder", nargs="?", default="tests/fixtures")
+    ap.add_argument("--live", action="store_true",
+                    help="real ILMU: embeddings, rerank, query rewrite"
+                         " (R9); default is the fake client for CI")
+    ap.add_argument("--db", default=None,
+                    help="reuse an existing processed database instead"
+                         " of rebuilding")
+    args = ap.parse_args()
+
+    if args.db:
+        from anv.ilmu import make_client
+        store = Store(Path(args.db))
+        if args.live:
+            from anv.env import load_env
+            load_env()
+        wrapper = IlmuWrapper(make_client(), store, "demo")
+        sys.exit(run(store, wrapper, Path(args.folder), live=args.live))
+    store, wrapper = build_workspace(Path(args.folder), live=args.live)
+    sys.exit(run(store, wrapper, Path(args.folder), live=args.live))
