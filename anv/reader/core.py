@@ -272,6 +272,14 @@ def read_pages(pages_text: list[str]) -> Reading:
     _extract_headnote_fields(cover_text + "\n" + text, reading)
     reading.suspicious_instructions = _find_suspicious(text)
     reading.citations_in_text = _find_in_text_citations(text)
+    # exclude the document citing itself (R7): the own citation echoed
+    # in the head is not a citation
+    own_cit = reading.citation
+    reading.citations_in_text = [
+        c for c in reading.citations_in_text
+        if not (own_cit and _same_citation_text(own_cit,
+                                                 c["cited_citation"]))
+    ]
     reading.passages = _split_passages(body_pages, reading)
     _guess_language(text, reading)
     return reading
@@ -618,3 +626,10 @@ def read_pdf(path: Path) -> Reading:
     reader = PdfReader(path)
     pages = [page.extract_text() or "" for page in reader.pages]
     return read_pages(pages)
+
+def _same_citation_text(a: str | None, b: str | None) -> bool:
+    """R7: same citation after whitespace normalisation."""
+    if not a or not b:
+        return False
+    norm = lambda s: "".join(s.split()).lower()
+    return norm(a) == norm(b)

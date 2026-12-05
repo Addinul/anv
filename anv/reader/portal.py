@@ -215,7 +215,15 @@ def catchwords_after_summary(text: str) -> list:
     for seg in segments:
         if len(seg) > 60 or "," in seg:
             continue
+        # question/holding tails are not topics (R6 minor): EN 'whether…'
+        # and BM 'sama ada…' forms; holding descriptions
         if re.search(r"\b(whether|when|what|which|how)\b", seg, re.I):
+            continue
+        if re.search(r"\b(sama ada|sepatutnya|terhalang|dibenarkan|"
+                     r"dipertimbangkan|diberikan)\b", seg, re.I):
+            continue
+        if re.search(r"\b(given|granted|refused|allowed|dismissed|"
+                     r"considered|applicable|ought)\b", seg, re.I):
             continue
         topics.append(seg)
     seen = set()
