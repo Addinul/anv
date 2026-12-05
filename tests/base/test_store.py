@@ -68,5 +68,5 @@ def test_audit_and_ai_call_logging(store: Store):
         audit = db.execute("SELECT actor, action, target FROM audit").fetchone()
         call = db.execute("SELECT feature, model, ok, no_capture FROM ai_calls"
                           " WHERE id = ?", (call_id,)).fetchone()
-    assert audit == ("user", "tag.add", "documents/1")
-    assert call == ("reader", "ilmu-mini-v3.3", 1, 1)
+    assert tuple(audit) == ("user", "tag.add", "documents/1")
+    assert tuple(call) == ("reader", "ilmu-mini-v3.3", 1, 1)

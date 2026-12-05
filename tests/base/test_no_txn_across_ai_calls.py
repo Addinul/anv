@@ -40,7 +40,7 @@ def test_ai_call_during_open_write_transaction_does_not_deadlock(store, fake_cli
     with store.connect() as db:
         logged = db.execute(
             "SELECT feature, model FROM ai_calls").fetchall()
-    assert logged == [("reader", "ilmu-mini-v3.3")]
+    assert [tuple(r) for r in logged] == [("reader", "ilmu-mini-v3.3")]
 
 
 def test_parked_log_writes_when_no_transaction_is_open(store, fake_client):

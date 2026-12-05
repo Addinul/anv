@@ -241,6 +241,7 @@ class Store:
     def connect(self):
         """Yield a connection with foreign_keys ON inside a transaction."""
         db = sqlite3.connect(self.path, timeout=BUSY_TIMEOUT_SECONDS)
+        db.row_factory = sqlite3.Row
         if self.journal_delete:
             db.execute("PRAGMA journal_mode = DELETE")
         else:
@@ -312,3 +313,57 @@ def init_db(path: str | Path) -> Store:
     with store.connect() as db:
         store.init_schema(db)
     return store
+
+
+# Query helpers. Areas must use these (never raw table names) so every
+# workspace-scoped read is filtered by workspace_id and demo queries can
+# never return real rows (review fix 8, spec §9).
+
+# table -> (workspace column, id column)
+_SCOPED_TABLES = {
+    "documents": ("workspace_id", "id"),
+    "paragraphs": (None, "id"),        # scoped via documents join
+    "tags": ("workspace_id", "id"),
+    "citations": (None, "from_document_id"),
+    "matters": ("workspace_id", "id"),
+    "clients": ("workspace_id", "id"),
+    "events": ("workspace_id", "id"),
+    "tasks": ("workspace_id", "id"),
+    "proposals": ("workspace_id", "id"),
+    "audit": ("workspace_id", "id"),
+    "digests": ("workspace_id", "id"),
+}
+
+
+def scoped_sql(table: str, workspace_id: str,
+               where: str = "", order: str = "") -> tuple[str, list]:
+    """Build a workspace-scoped SELECT for a known table.
+
+    Raises ValueError for unknown tables so no new table can be queried
+    unscoped by accident. Paragraphs and citations join documents to scope.
+    """
+    Store.check_workspace(workspace_id)
+    if table not in _SCOPED_TABLES:
+        raise ValueError(f"unscoped table: {table!r}")
+    ws_col, id_col = _SCOPED_TABLES[table]
+    params = [workspace_id]
+    if table == "paragraphs":
+        sql = ("SELECT p.* FROM paragraphs p JOIN documents d"
+               " ON d.id = p.document_id WHERE d.workspace_id = ?")
+    elif table == "citations":
+        sql = ("SELECT c.* FROM citations c JOIN documents d"
+               " ON d.id = c.from_document_id WHERE d.workspace_id = ?")
+    else:
+        sql = f"SELECT * FROM {table} WHERE {ws_col} = ?"
+    if where:
+        sql += f" AND ({where})"
+    if order:
+        sql += f" ORDER BY {order}"
+    return sql, params
+
+
+def fetch_scoped(db: sqlite3.Connection, table: str, workspace_id: str,
+                 where: str = "", order: str = "") -> list[sqlite3.Row]:
+    """Run scoped_sql and return rows — the read path areas must use."""
+    sql, params = scoped_sql(table, workspace_id, where, order)
+    return db.execute(sql, params).fetchall()

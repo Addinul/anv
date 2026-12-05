@@ -47,8 +47,8 @@ def test_embed_logs(store, fake_client):
     wrapper = make_wrapper(store, fake_client)
     wrapper.embed("index", "ilmu-embedding-v1", inputs=["para one", "para two"])
     with store.connect() as db:
-        model = db.execute("SELECT model, billing FROM ai_calls").fetchone()
-    assert model == ("ilmu-embedding-v1", "payg")
+        row = db.execute("SELECT model, billing FROM ai_calls").fetchone()
+    assert tuple(row) == ("ilmu-embedding-v1", "payg")
 
 
 def test_tts_charges_by_chars(store, fake_client, tmp_path):
