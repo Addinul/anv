@@ -68,6 +68,9 @@ class _Transcriptions:
         outer = self.outer
         outer._check_headers(kwargs)
         outer.calls.append(RecordedCall("transcriptions", kwargs.get("model", ""), kwargs))
+        if outer.fail_next:
+            outer.fail_next = False
+            raise RuntimeError("ILMU unavailable")
         return SimpleNamespace(text="noted")
 
 
@@ -119,6 +122,44 @@ class FakeIlmuClient:
 @pytest.fixture()
 def fake_client() -> FakeIlmuClient:
     return FakeIlmuClient()
+
+
+@pytest.fixture()
+def rerank_server(store, monkeypatch):
+    """Mock httpx.post for /v1/rerank (review fix 2): records requests,
+    returns ranked results, asserts the no-capture header, can 402/429."""
+    import httpx
+
+    state = {"calls": [], "status": 200, "body": None}
+
+    class FakeResponse:
+        def __init__(self, status_code, body):
+            self.status_code = status_code
+            self._body = body
+            self.headers = {}
+            self.text = str(body)
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise httpx.HTTPStatusError("err", request=None, response=self)
+
+        def json(self):
+            return self._body
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        assert "X-ILMU-No-Capture" in (headers or {}), \
+            "rerank must send the no-capture header"
+        state["calls"].append({"url": url, "json": json, "headers": headers})
+        body = state["body"] if state["body"] is not None else {
+            "results": [
+                {"index": 1, "score": 0.9},
+                {"index": 0, "score": 0.4},
+            ]
+        }
+        return FakeResponse(state["status"], body)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    return state
 
 
 @pytest.fixture()

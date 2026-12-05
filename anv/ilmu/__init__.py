@@ -7,15 +7,38 @@ Rules (spec §7.3, §8.8, §13.3, §13.4):
   the rates table, billing plan/payg, latency, ok, no_capture);
 - model IDs and rates are exact as written on ILMU's pricing page (5 Dec 2026).
 
-The wrapper takes a `client` object (anything openai-compatible). Tests pass a
-fake client that replays recorded responses (spec §7.1); the app passes
-IlmuClient().chat(...) etc. — never construct an SDK client here per call.
+Areas must build clients with make_client() (never the raw SDK) and go through
+IlmuWrapper for every call. Tests pass a fake client that replays recorded
+responses (spec §7.1).
 """
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any
+
+BASE_URL = "https://api.ilmu.ai/v1"
+API_TIMEOUT_SECONDS = 120.0
+API_MAX_RETRIES = 2
+
+
+def make_client(api_key: str | None = None):
+    """The only way areas construct an ILMU client.
+
+    OpenAI SDK, base_url https://api.ilmu.ai/v1, ILMU_API_KEY from env,
+    default no-capture header, timeout and retries.
+    """
+    from openai import OpenAI
+
+    key = api_key if api_key is not None else os.environ.get("ILMU_API_KEY", "")
+    return OpenAI(
+        api_key=key,
+        base_url=BASE_URL,
+        default_headers=NO_CAPTURE_HEADER,
+        timeout=API_TIMEOUT_SECONDS,
+        max_retries=API_MAX_RETRIES,
+    )
 
 # RM per 1M tokens unless noted (ILMU pricing page, 5 Dec 2026 — spec §13.4).
 RATES: dict[str, dict[str, float]] = {
@@ -33,8 +56,27 @@ RATES: dict[str, dict[str, float]] = {
 
 NO_CAPTURE_HEADER = {"X-ILMU-No-Capture": "true"}
 
-# Models billed to plan quota instead of PAYG (spec §7.3: verify day 1).
-PLAN_MODELS = {"ilmu-glm-5.3-flash"}
+# Models billed to plan quota instead of PAYG. ilmu-glm-5.3 is treated as
+# plan-billed until the day-1 quota check says otherwise (review fix 10).
+PLAN_MODELS = {"ilmu-glm-5.3-flash", "ilmu-glm-5.3"}
+
+# Spec §8.10: on cap/402/429 the UI shows this, never a raw error.
+FRIENDLY_PAUSED_MESSAGE = (
+    "Live AI is paused for the demo today. The examples above still work."
+)
+
+
+class AIUnavailable(Exception):
+    """402 (no credit) or 429 (quota) from ILMU, or the daily RM cap tripped.
+
+    Carries a reason ("credit" | "quota" | "cap"); callers map this to the
+    friendly §8.10 message, never a raw error.
+    """
+
+    def __init__(self, reason: str, detail: str = ""):
+        self.reason = reason
+        self.detail = detail
+        super().__init__(f"AI unavailable ({reason}): {detail}")
 
 
 @dataclass
@@ -74,11 +116,36 @@ def estimate_rm(model: str, *, prompt_tokens=0, cached_tokens=0,
 class IlmuWrapper:
     """Every AI feature calls through one of these methods, never the SDK."""
 
-    def __init__(self, client, store, workspace_id: str):
+    def __init__(self, client, store, workspace_id: str, *,
+                 base_url: str = BASE_URL,
+                 api_key: str | None = None,
+                 timeout: float = API_TIMEOUT_SECONDS):
         self.client = client          # openai-compatible (real or fake)
         self.store = store
         self.workspace_id = workspace_id
         self._pending: list[CallRecord] = []
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self._api_key = api_key if api_key is not None else \
+            os.environ.get("ILMU_API_KEY", "")
+
+    def _headers(self) -> dict[str, str]:
+        headers = dict(NO_CAPTURE_HEADER)
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
+
+    @staticmethod
+    def _raise_unavailable(response) -> None:
+        """Map a 402/429 (or x-ilmu-error-code) response to AIUnavailable,
+        reading the header when ILMU sends it (review fix 4)."""
+        code = response.headers.get("x-ilmu-error-code", "")
+        if code == "insufficient_credit" or response.status_code == 402:
+            raise AIUnavailable("credit", str(response.text)[:200])
+        if code in ("rate_limited", "quota_exceeded") or \
+                response.status_code == 429:
+            raise AIUnavailable("quota", str(response.text)[:200])
+        response.raise_for_status()
 
     # -- logging ------------------------------------------------------------
 
@@ -141,11 +208,50 @@ class IlmuWrapper:
     def _billing(self, model: str) -> str:
         return "plan" if model in PLAN_MODELS else "payg"
 
+    def _check_cap(self, model: str) -> None:
+        """Review fix 4: enforce the daily RM cap before a PAYG call.
+
+        Sums today's successful PAYG est_rm for this workspace and raises
+        AIUnavailable('cap') if the next call would cross the limit.
+        Plan-billed models are never capped.
+        """
+        if model in PLAN_MODELS:
+            return
+        import datetime
+        from anv import config
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        cap = (config.demo_daily_cap_rm() if self.workspace_id == "demo"
+               else config.real_daily_cap_rm())
+        with self.store.connect() as db:
+            spent = db.execute(
+                "SELECT COALESCE(SUM(est_rm), 0) FROM ai_calls"
+                " WHERE workspace_id = ? AND billing = 'payg' AND ok = 1"
+                " AND substr(at, 1, 10) = ?",
+                (self.workspace_id, today),
+            ).fetchone()[0]
+        if spent >= cap:
+            raise AIUnavailable(
+                "cap",
+                f"workspace {self.workspace_id} spent RM{spent:.2f} today,"
+                f" cap RM{cap:.2f}",
+            )
+
+    @staticmethod
+    def _map_sdk_unavailable(exc: Exception) -> None:
+        """SDK exceptions carry status_code; map 402/429 to AIUnavailable so
+        callers show the friendly message (review fix 4)."""
+        status = getattr(exc, "status_code", None) or getattr(
+            getattr(exc, "response", None), "status_code", None)
+        if status in (402, 429):
+            reason = "credit" if status == 402 else "quota"
+            raise AIUnavailable(reason, str(exc)[:200]) from exc
+
     # -- chat ---------------------------------------------------------------
 
     def chat(self, feature: str, model: str, *, messages, **params) -> Any:
         """One chat completion. Returns the response object; logs the call."""
         import time
+        self._check_cap(model)
         started = time.perf_counter()
         ok = True
         response = None
@@ -155,8 +261,9 @@ class IlmuWrapper:
                 extra_headers=NO_CAPTURE_HEADER, **params,
             )
             return response
-        except Exception:
+        except Exception as exc:
             ok = False
+            self._map_sdk_unavailable(exc)
             raise
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
@@ -208,13 +315,51 @@ class IlmuWrapper:
                 latency_ms=latency_ms, ok=ok,
             ))
 
-    def rerank(self, feature: str, model: str, *, query, documents) -> Any:
-        """bge-reranker: client-side convention is a chat-style call with the
-        query and candidate texts; adapt here if ILMU exposes a rerank route."""
-        return self.chat(feature, model, messages=[
-            {"role": "system", "content": "rerank"},
-            {"role": "user", "content": query},
-        ], documents=documents)
+    def rerank(self, feature: str, model: str, *, query, documents, top_n=10) -> Any:
+        """bge-reranker: POST https://api.ilmu.ai/v1/rerank (model, query,
+        documents, top_n) with the no-capture header. Not part of the openai
+        SDK surface, so this uses httpx directly.
+        Returns the parsed JSON body: {"results": [{"index": i, "score": s}]}.
+        """
+        import json as _json
+        import time
+        import httpx
+
+        url = f"{self.base_url}/rerank"
+        payload = {"model": model, "query": query, "documents": documents,
+                   "top_n": top_n}
+        started = time.perf_counter()
+        ok = True
+        status = None
+        body_text = None
+        response = None
+        try:
+            response = httpx.post(
+                url, json=payload,
+                headers=self._headers(), timeout=self.timeout,
+            )
+            status = response.status_code
+            if status >= 400 or response.headers.get("x-ilmu-error-code"):
+                self._raise_unavailable(response)
+            return response.json()
+        except AIUnavailable:
+            ok = False
+            raise
+        except Exception:
+            ok = False
+            raise
+        finally:
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            self._log(CallRecord(
+                feature=feature, model=model, billing=self._billing(model),
+                prompt_tokens=sum(len(d) for d in documents) // 4,
+                cached_tokens=None, completion_tokens=None,
+                audio_seconds=None, chars=None,
+                est_rm=estimate_rm(model,
+                                   prompt_tokens=len(query) // 4 +
+                                   sum(len(d) for d in documents) // 4),
+                latency_ms=latency_ms, ok=ok,
+            ))
 
     # -- audio ----------------------------------------------------------------
 
