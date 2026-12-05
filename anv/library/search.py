@@ -67,14 +67,18 @@ class Indexer:
         if not rows:
             return 0
         # no write transaction open across the AI call (enforced by the
-        # wrapper): read rows → commit → embed → write in a new transaction
+        # wrapper): read rows → commit → embed → write in a new transaction.
+        # Batched: ILMU's embedding endpoint caps input at 2048 per call.
         texts = [r["text"][:1500] for r in rows]
+        vectors: list = []
         try:
-            response = self.wrapper.embed("index", EMBED_MODEL,
-                                          inputs=texts)
+            for start in range(0, len(texts), 1500):
+                batch = texts[start:start + 1500]
+                response = self.wrapper.embed("index", EMBED_MODEL,
+                                              inputs=batch)
+                vectors.extend(d.embedding for d in response.data)
         except AIUnavailable:
             return 0
-        vectors = [d.embedding for d in response.data]
         with self.store.connect(write=True) as db:
             for row, vec in zip(rows, vectors):
                 db.execute(

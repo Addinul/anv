@@ -1,16 +1,15 @@
-"""Demo workspace seed (§8.10, §16.8): load public judgments locally.
+"""Demo workspace seed (§8.10): load public judgments through the REAL
+pipeline. R10: no folder-name tags; offline mode removed.
 
-Run on YOUR machine (never upload the case files to Azure):
+Run on YOUR machine (case files are read locally and never committed,
+never uploaded via git):
     .venv/Scripts/python scripts/seed_demo.py "Case Files Public"
 
-Reads the git-ignored public judgments, processes + indexes them into the
-demo workspace of a local database (data/anv.db by default; pass --db for
-another path). The deployed app keeps using its own empty demo workspace
-until you export/restore a seeded database or run the seed with the API
-key on the server — see README "Demo seeding" for the options.
-
-Files are read from disk only; nothing is committed. IDs are masked in
-all displayed text by the reader (§18).
+Requires ILMU_API_KEY (.env or the environment — R1 loader). Everything
+goes through ReaderPipeline + Indexer exactly like the app: catchword
+topic tags, AI tags for catchword-less docs, citations, embeddings;
+scanned files land as needs_ocr (R8). The demo then behaves exactly as
+the lawyer's real workspace (§16.7: topics come from the documents).
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from anv.env import load_env  # noqa: E402
 from anv.ilmu import IlmuWrapper, make_client  # noqa: E402
 from anv.ingest.routes import insert_document, store_pdf  # noqa: E402
 from anv.library.search import Indexer  # noqa: E402
@@ -29,32 +29,13 @@ from anv.reader.pipeline import ReaderPipeline  # noqa: E402
 from anv.store import Store  # noqa: E402
 
 
-def seed(folder: Path, db_path: Path, live: bool) -> int:
+def seed(folder: Path, db_path: Path) -> int:
+    load_env()          # R1: local .env; existing env always wins
     store = Store(db_path)
     with store.connect(write=True) as db:
         store.init_schema(db)
 
-    client_factory = make_client if live else None
-    if live:
-        wrapper = IlmuWrapper(make_client(), store, "demo")
-    else:
-        # offline mode: no AI — tags from catchwords only, no embeddings.
-        # _OfflineClient raises AIUnavailable on any call attempt.
-        from anv.ilmu import AIUnavailable
-
-        class _OfflineAttr:
-            def __getattr__(self, name):
-                return _OfflineAttr()
-
-            def __call__(self, *a, **k):
-                raise AIUnavailable("credit", "offline seed mode")
-
-        class _OfflineClient:
-            def __getattr__(self, name):
-                return _OfflineAttr()
-
-        wrapper = IlmuWrapper(_OfflineClient(), store, "demo")
-
+    wrapper = IlmuWrapper(make_client(), store, "demo")
     pipeline = ReaderPipeline(store, wrapper)
 
     seen: set[str] = set()
@@ -67,34 +48,21 @@ def seed(folder: Path, db_path: Path, live: bool) -> int:
                 pdfs.append(p)
     pdfs.sort(key=lambda p: str(p).lower())
 
-    # process in two passes so citation matching can find earlier docs
-    doc_ids = []
     for pdf in pdfs:
         data = pdf.read_bytes()
         with store.connect(write=True) as db:
             doc_id = insert_document(db, store, "demo", pdf.name, data)
             store_pdf(store, "demo", data)
         reading = pipeline.process("demo", doc_id)
-        doc_ids.append((pdf.name, doc_id, reading))
-        # offline tags: the folder name is the team-verified topic
-        # (docs/demo-sources.md §18 — verified by humans, data not code)
-        topic = pdf.parent.name
-        if topic and topic.lower() not in ("case files public", "."):
-            from anv.reader.tags import ensure_tag, tag_document
-            with store.connect(write=True) as db:
-                tag_id = ensure_tag(db, "demo", "topic", topic.replace(
-                    "-", " ").title())
-                tag_document(db, doc_id, tag_id, source="headnote")
+        with store.connect() as db:
+            status = db.execute("SELECT status FROM documents WHERE id = ?",
+                                (doc_id,)).fetchone()["status"]
         print(f"processed {pdf.name}: {reading.layout}, "
-              f"{len(reading.passages)} paragraphs")
+              f"{len(reading.passages)} paragraphs, {status}")
 
-    if live:
-        indexer = Indexer(store, wrapper)
-        n = indexer.index("demo")
-        print(f"embedded {n} paragraphs (live ILMU)")
-    else:
-        print("offline mode: skipped embeddings (run with --live when the"
-              " API key is set)")
+    indexer = Indexer(store, wrapper)
+    n = indexer.index("demo")
+    print(f"embedded {n} paragraphs (live ILMU)")
 
     with store.connect() as db:
         total = db.execute(
@@ -104,7 +72,16 @@ def seed(folder: Path, db_path: Path, live: bool) -> int:
             "SELECT COUNT(DISTINCT dt.document_id) FROM document_tags dt"
             " JOIN documents d ON d.id = dt.document_id"
             " WHERE d.workspace_id = 'demo'").fetchone()[0]
-    print(f"\ndemo workspace: {total} documents, {tagged} tagged")
+        needs_ocr = db.execute(
+            "SELECT COUNT(*) FROM documents WHERE workspace_id = 'demo'"
+            " AND status = 'needs_ocr'").fetchone()[0]
+        cost = db.execute(
+            "SELECT COALESCE(SUM(est_rm), 0), COUNT(*) FROM ai_calls"
+        ).fetchone()
+    print(f"\ndemo workspace: {total} documents, {tagged} tagged,"
+          f" {needs_ocr} awaiting OCR (extra)")
+    print(f"seed cost: RM{cost[0]:.4f} across {cost[1]} ILMU calls"
+          " (from ai_calls)")
     return 0
 
 
@@ -112,11 +89,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", nargs="?", default="Case Files Public")
     ap.add_argument("--db", default="data/anv.db")
-    ap.add_argument("--live", action="store_true",
-                    help="use the real ILMU API (embeddings + AI tags)")
     args = ap.parse_args()
     folder = Path(args.folder)
     folder = folder if folder.is_absolute() else ROOT / folder
     db_path = Path(args.db)
     db_path = db_path if db_path.is_absolute() else ROOT / db_path
-    sys.exit(seed(folder, db_path, args.live))
+    db_path.parent.mkdir(exist_ok=True)
+    sys.exit(seed(folder, db_path))
