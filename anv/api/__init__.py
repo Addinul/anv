@@ -56,7 +56,7 @@ def create_app(store: Store) -> FastAPI:
 
     @app.post("/api/real/login")
     def login(body: dict, request: Request, response: Response):
-        ip = request.client.host if request.client else "unknown"
+        ip = auth.client_ip(request)
         if sessions.is_locked_out(ip):
             return JSONResponse(
                 status_code=429,

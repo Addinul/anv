@@ -131,6 +131,49 @@ def test_lockout_expires():
     assert not s.is_locked_out(ip)
 
 
+# -- recheck fix 2: real client IP from X-Forwarded-For -------------------------
+
+
+def test_lockout_keys_on_forwarded_ip(client, monkeypatch):
+    """Azure front-end IPs are shared — the lockout must key on the real
+    client IP from X-Forwarded-For, so different clients lock separately."""
+    monkeypatch.setenv("OWNER_PASSWORD_HASH", auth.hash_password("pw"))
+    # 5 failures as client A (with port appended, Azure-style)
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS):
+        client.post("/api/real/login", json={"password": "nope"},
+                    headers={"X-Forwarded-For": "203.0.113.7:53124"})
+    # A is locked out...
+    r = client.post("/api/real/login", json={"password": "pw"},
+                    headers={"X-Forwarded-For": "203.0.113.7:9999"})
+    assert r.status_code == 429
+    # ...but client B (different real IP, same front-end) logs in fine
+    r = client.post("/api/real/login", json={"password": "pw"},
+                    headers={"X-Forwarded-For": "198.51.100.2:4444"})
+    assert r.status_code == 200
+
+
+def test_client_ip_first_entry_and_port_strip():
+    from types import SimpleNamespace
+
+    def make(headers, host="10.0.0.5"):
+        return SimpleNamespace(
+            headers=headers,
+            client=SimpleNamespace(host=host),
+        )
+
+    # single entry, Azure port suffix
+    assert auth.client_ip(make({"x-forwarded-for": "203.0.113.7:53124"})) == \
+        "203.0.113.7"
+    # chain: first (client-most) entry wins
+    assert auth.client_ip(make({"x-forwarded-for":
+                                "203.0.113.7:53124, 10.0.0.5"})) == "203.0.113.7"
+    # plain entry without port
+    assert auth.client_ip(make({"x-forwarded-for": "203.0.113.7"})) == \
+        "203.0.113.7"
+    # no header: fall back to the direct connection host
+    assert auth.client_ip(make({})) == "10.0.0.5"
+
+
 def test_login_route_bypasses_gate_itself(client, monkeypatch):
     """Without the bypass you could never log in: /api/real/login must be
     reachable without a session when the hash is configured."""

@@ -103,6 +103,31 @@ class Sessions:
         self._failed.pop(ip, None)
 
 
+def client_ip(request) -> str:
+    """The real client IP behind Azure App Service (recheck fix 2).
+
+    request.client.host is the platform's internal front-end IP there, so
+    keying the login lockout on it would let one attacker lock out the
+    owner for everyone. Azure appends a :port to the X-Forwarded-For entry
+    — strip it and take the first (client-most) entry.
+    """
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        # Azure sends "203.0.113.7:53124" — strip the port
+        if ":" in first:
+            host = first.rsplit(":", 1)[0]
+            # only strip when it's not an IPv6 literal without port
+            if host and not host.startswith("[") and _looks_like_ip(host):
+                first = host
+        return first
+    return request.client.host if request.client else "unknown"
+
+
+def _looks_like_ip(value: str) -> bool:
+    return value.replace(".", "").isdigit()
+
+
 def owner_hash_configured() -> bool:
     return bool(os.environ.get("OWNER_PASSWORD_HASH", ""))
 

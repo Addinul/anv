@@ -23,8 +23,13 @@ with `journal_mode=DELETE` and a busy timeout).
 Startup Command (`.deployment` is intentionally absent):
 
 ```
-gunicorn -w 1 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000 --timeout 120 anv.asgi:app
+gunicorn -w 1 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000 --timeout 120 --forwarded-allow-ips='*' anv.asgi:app
 ```
+
+`--forwarded-allow-ips='*'` lets uvicorn trust the Azure front-end's
+`X-Forwarded-For` (the platform sits in front of the app; its direct
+connection IP is an internal address). The login lockout keys on the real
+client IP from that header.
 
 App setting `SCM_DO_BUILD_DURING_DEPLOYMENT=true` makes Oryx run
 `pip install -r requirements.txt` on each deploy. Deploys run from GitHub
