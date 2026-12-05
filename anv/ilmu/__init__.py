@@ -207,7 +207,7 @@ class IlmuWrapper:
         self._log_now(record)
 
     def _log_now(self, record: CallRecord) -> None:
-        with self.store.connect() as db:
+        with self.store.connect(write=True) as db:
             self.store.log_ai_call(
                 db, self.workspace_id, record.feature, record.model,
                 record.billing,

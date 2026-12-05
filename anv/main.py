@@ -16,7 +16,7 @@ def main() -> None:
 
     DATA_DIR.mkdir(exist_ok=True)
     store = Store(DATA_DIR / "anv.db")
-    with store.connect() as db:
+    with store.connect(write=True) as db:
         store.init_schema(db)
     uvicorn.run(create_app(store), host="127.0.0.1", port=8000)
 

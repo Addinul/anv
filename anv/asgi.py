@@ -20,7 +20,7 @@ DATA_DIR = Path(os.environ.get("ANV_DATA_DIR", "/home/data"))
 def build_app():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     store = Store(DATA_DIR / "anv.db", journal_delete=True)
-    with store.connect() as db:
+    with store.connect(write=True) as db:
         store.init_schema(db)
     return create_app(store)
 

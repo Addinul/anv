@@ -12,6 +12,7 @@ Usage:
 
 from __future__ import annotations
 
+import contextvars
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -238,13 +239,15 @@ class Store:
         self.journal_delete = journal_delete
 
     @contextmanager
-    def connect(self):
+    def connect(self, *, write: bool = False):
         """Yield a connection with foreign_keys ON inside a transaction.
 
-        While the context is open the store is marked as holding a write
-        transaction (in_writing_transaction) — the ILMU wrapper refuses to
-        run AI calls in that window, enforcing the rule that no store write
-        transaction is ever held across an AI call.
+        `write=True` marks a write transaction for *this* request/thread
+        (contextvars — never shared across threads), and the ILMU wrapper
+        refuses AI calls while any write transaction is open, enforcing the
+        rule that no store write transaction is held across an AI call.
+        Read-only connect() (the default) never sets the flag, so a read on
+        one request cannot block another request's AI call.
         """
         db = sqlite3.connect(self.path, timeout=BUSY_TIMEOUT_SECONDS)
         db.row_factory = sqlite3.Row
@@ -253,8 +256,8 @@ class Store:
         else:
             db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA foreign_keys = ON")
-        previous = getattr(self, "_write_depth", 0)
-        self._write_depth = previous + 1
+        if write:
+            self._write_depth.set(self._write_depth.get() + 1)
         try:
             db.execute("BEGIN")
             yield db
@@ -263,13 +266,17 @@ class Store:
             db.rollback()
             raise
         finally:
-            self._write_depth = previous
+            if write:
+                self._write_depth.set(max(0, self._write_depth.get() - 1))
             db.close()
 
+    _write_depth = contextvars.ContextVar("anv_write_depth", default=0)
+
     def in_writing_transaction(self) -> bool:
-        """True while any connect() context is open (fix: enforce the rule —
-        no AI call during a store write transaction)."""
-        return getattr(self, "_write_depth", 0) > 0
+        """True while a *write* connect() is open on this thread/request.
+        Reads don't count — a read on one request must never block another
+        request's AI call."""
+        return self._write_depth.get() > 0
 
     def init_schema(self, db: sqlite3.Connection) -> None:
         db.executescript(SCHEMA)
@@ -324,7 +331,7 @@ def _json(value) -> str | None:
 def init_db(path: str | Path) -> Store:
     """Create (or open) the database with the schema applied."""
     store = Store(path)
-    with store.connect() as db:
+    with store.connect(write=True) as db:
         store.init_schema(db)
     return store
 
