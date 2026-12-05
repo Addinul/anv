@@ -21,6 +21,13 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
+- **R3 — MINOR — OPEN.** Two deploy failures overnight (both already recovered — later deploys are green):
+  (a) 17:03Z: Azure `Conflict (409)` — two pushes 18 s apart started overlapping OneDeploys. Done when
+  `.github/workflows/deploy.yml` has `concurrency: { group: deploy-azure, cancel-in-progress: false }` so
+  deploys queue instead of colliding. (b) 17:15Z: `f819a8a` was pushed with a failing test
+  (`test_no_topic_wording`: "bail", "criminal" in `anv/reader/pipeline.py`); CI stopped the deploy and
+  `1e08f8c` fixed it. Reminder: run the **full** suite before every push, not only the area's tests.
+
 - **R2 — BLOCKER — OPEN.** The NRIC used as the strict/spaced masking example (the one at the lines listed
   below) is a **real person's** number — it is printed in public judgment P20. Don't repeat it anywhere,
   including commit messages. It came from Claude's own spec example (now removed from §18 — Claude's mistake) and was
