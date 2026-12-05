@@ -46,6 +46,14 @@ Every ILMUcode session in this repo reads this first. The approved design is
   Screen"; files arrive through "Upload" from the Files app. **PDF only** (§16.2).
 - **Tags, not folder copies (§16.1):** each PDF stored once at `data/<workspace>/files/<sha256>.pdf`;
   folders are tag views. User tag edits are never overwritten.
+- **ANV is for his daily work across any area of law (§16.7).** Bail is only the first test topic
+  because that's what he sent — nothing in code, prompts, tags or UI may be topic-specific. The
+  research brief's columns are "Supports your position" / "Against your position" (labels adapt
+  to the question; he can flip his side). Topics come from data, never from code.
+- **Hosting (§16.8):** Azure App Service, Linux, Python 3.12, Southeast Asia, B1 with Always On.
+  Data under `/home/data`; **one worker, SQLite `journal_mode=DELETE` (no WAL) with a busy
+  timeout**; secrets in App Service Application settings, never the repo; deploys from GitHub
+  `main`. Fallback: Render Starter + 1 GB disk, Singapore.
 - After each ILMUcode session, add one line to `BUILD_LOG.md` (first name + seat number, goal,
   tokens, result).
 - Repo freeze: night of 7 Dec 2026. Submission 8 Dec 11:59am MYT.

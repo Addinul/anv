@@ -7,17 +7,18 @@ Owner: one team member on their own ILMUcode seat. Read the spec sections below 
 - **Contract:** judgments uploaded in bulk are read, summarised and split into passages **with
   layout awareness** (§14.1–14.2), never with approval cards; smart search takes a BM or English
   research question and returns a **research brief organised by legal proposition** above the case
-  list (§14.4, §16.5), with pinpoints, mitigate/aggravate split, landmark and "not in your
-  library" sections, and can never invent a case, citation or quote; **search matches tags first
-  (instant), then content** (§16.3); the file card shows "Authority for", cites and cited-by before
-  the PDF is opened (§16.4); "Show me" opens the judgment at the cited passage, highlighted.
+  list (§14.4, §16.5, §16.7), with pinpoints, the generic "Supports your position" / "Against
+  your position" columns, landmark and "not in your library" sections, and can never invent a
+  case, citation or quote; **search matches tags first (instant), then content** (§16.3); the file
+  card shows "Authority for", cites and cited-by before the PDF is opened (§16.4); "Show me" opens
+  the judgment at the cited passage, highlighted.
 - **Files it owns:** `anv/library/` (bulk judgment ingest, normalisation, layout handling,
   passage splitting, sections, FTS5 + embedding index, hybrid search, rerank, research brief,
   citation graph, similar-names), the file-card and "Show me" viewer pages under `web/`, and tests
   under `tests/area_b/` (fixtures: recorded ILMU responses, made-up sample documents — §13.2 layout).
 - **Wave 1 (§16.6 — his asks, live 6 Dec):** PDF Inbox → reader → tags + tag views → file cards
   with "Authority for", cites/cited-by → search with "where it lives" → research brief by
-  proposition with mitigate/aggravate split + copy outline → Show me → demo workspace. Wave 2
+  proposition with Supports/Against columns + copy outline → Show me → demo workspace. Wave 2
   (§16.6): .docx submission outline export; landmark / most recent / not-in-library in the UI.
 
 ## Reading the two layouts (§14.1)
@@ -93,15 +94,19 @@ Owner: one team member on their own ILMUcode seat. Read the spec sections below 
   **Cites / Cited by (in your library)** from the citation graph; `[Open PDF]` and
   `[Add to research]` actions.
 
-## Research brief as a submission foundation (§16.5 — refines §14.4)
+## Research brief as a submission foundation (§16.5 + §16.7 — bail is the test case, not the product)
 
-His words: the research outcome is the foundation of his submission to mitigate or aggravate on
-whether bail should be given or denied. So:
+ANV is for his daily work across **any area of law** (criminal, civil, family, land…). Bail is only
+the first topic we verify with, because that's what he sent. **Nothing in code, prompts, tags or UI
+may be bail-specific** — topic tags come from whatever catchwords and text each judgment has.
 
-- Organised by **legal proposition**, each backed by authorities across his files ("connecting
-  the dots"): Principle lines with Established/Applied authorities, then a
-  **For lower bail / granting (mitigate)** vs **For higher bail / conditions (aggravate)** split —
-  his own words — each point a proposition + authorities + pinpoint + short verified quote.
+- Organised by **legal proposition**, each backed by authorities across his files ("connecting the
+  dots"): Principle lines with Established/Applied authorities, then the two-column split. **The
+  columns are generic: "Supports your position" / "Against your position".** The model picks labels
+  that fit the question when obvious (bail or sentencing → "Mitigate" / "Aggravate"; civil → "For
+  the plaintiff" / "For the defendant"), otherwise the generic pair. **He can flip which side is
+  "his"** (a switch on the brief).
+- Each point is a proposition + authorities + pinpoint + short verified quote.
 - Built from the retrieved passages only (top ~20 after rerank); **`ilmu-glm-5.3`** (not flash —
   hardest reasoning task) writes it in his language, every sentence carrying one or more passage
   IDs. One brief ≈ one LLM call over ~20 passages; budget ≈ 15K tokens on plan quota.
@@ -113,6 +118,8 @@ whether bail should be given or denied. So:
 - **Submission outline export (promoted to Wave 2):** copy and `.docx`. Format: heading per
   proposition, the point in one sentence, then each authority as "*Case name* [citation] at
   pinpoint: 'quote'".
+- **Golden set (§16.7):** starts with the bail entries (§14.5) and must grow to **at least two
+  other topics** as he sends more cases.
 
 ## Tests that prove it works (spec §9 + §14.5)
 
@@ -130,9 +137,16 @@ All with the fake ILMU client unless marked live.
 - Citation graph: "Cases referred to" and in-text citations parsed into `citations`; landmark
   computed as most-cited in his library; "not in your library" lists cited-but-unmatched cases.
 - Research brief: built only from retrieved passage IDs (a sentence with unknown IDs is dropped);
-  organised by legal proposition; Landmark/Most recent/Not-in-library values match the database;
-  quote verification drops altered quotes; mitigate/aggravate points carry pinpoint + verified
-  quote.
+  organised by legal proposition; **columns are "Supports your position" / "Against your
+  position"** with labels adapted to the question and a flip switch for his side;
+  Landmark/Most recent/Not-in-library values match the database; quote verification drops altered
+  quotes; each point carries pinpoint + verified quote.
+- **No topic-specific wording (§16.7):** a test scans every prompt and template the area ships and
+  fails if any contains topic-specific wording (e.g. "bail", "mitigat", "aggravat", "accused",
+  "offence", "plaintiff" — except in the golden-set fixture data, where real questions may mention
+  any topic). Topics must come from data, not code.
+- **Golden set coverage (§16.7):** at least three topics before submission (bail + two others as
+  he sends more cases).
 - Tag-first search (§16.3): a tag match returns instantly without any AI call; results show tags
   and snippet with pinpoint; a content search also runs when tags don't match.
 - File card (§16.4): tags are buttons opening the tag view; "Authority for" propositions are
