@@ -32,6 +32,23 @@ from anv.store import Store  # noqa: E402
 def seed(folder: Path, db_path: Path) -> int:
     load_env()          # R1: local .env; existing env always wins
     store = Store(db_path)
+    # R13: refuse to write a database that also holds real-workspace
+    # rows — a seeded demo DB must never travel with real data
+    if db_path.exists():
+        with store.connect() as db:
+            has_real = db.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name IN"
+                " ('documents')").fetchone()[0]
+        if has_real:
+            with store.connect() as db:
+                real_rows = db.execute(
+                    "SELECT COUNT(*) FROM documents WHERE"
+                    " workspace_id = 'real'").fetchone()[0]
+            if real_rows:
+                raise SystemExit(
+                    f"refusing: {db_path} already holds {real_rows}"
+                    " real-workspace rows; seed into a fresh"
+                    " database (--db data/demo-seed.db)")
     with store.connect(write=True) as db:
         store.init_schema(db)
 
@@ -88,7 +105,9 @@ def seed(folder: Path, db_path: Path) -> int:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", nargs="?", default="Case Files Public")
-    ap.add_argument("--db", default="data/anv.db")
+    ap.add_argument("--db", default="data/demo-seed.db",
+                    help="output database (fresh file; refuses one"
+                         " holding real-workspace rows)")
     args = ap.parse_args()
     folder = Path(args.folder)
     folder = folder if folder.is_absolute() else ROOT / folder

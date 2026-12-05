@@ -48,14 +48,15 @@ judgments into it, pick ONE of these on your machine:
 
 **Option A — seed a local database, then upload it via Kudu/FTP** (no
 case files ever travel through the repo):
-1. ` .venv/Scripts/python scripts/seed_demo.py "Case Files Public" --live `
-   (offline mode drops `--live`: topic tags from the folder names, no
-   embeddings — search then works on tags + FTS only)
-2. The seeded database is `data/anv.db` with `workspace_id='demo'` rows.
-3. Upload `anv.db` to `/home/data/anv.db` on the App Service (Kudu
-   console: `https://anv-app.scm.azurewebsites.net` → Debug console),
-   after backing up the existing one. Files referenced by sha256 go to
-   `/home/data/demo/files/`.
+1. ` .venv/Scripts/python scripts/seed_demo.py "Case Files Public" `
+   (runs the real pipeline: catchword + AI tags, embeddings; needs
+   `ILMU_API_KEY` in `.env`)
+2. The seeded database is `data/demo-seed.db` (a fresh file — the
+   script refuses any database holding real-workspace rows).
+3. Upload **only** `data/demo-seed.db` to `/home/data/anv.db` on the
+   App Service (Kudu console: `https://anv-app.scm.azurewebsites.net`
+   → Debug console), after backing up the existing one, **plus
+   `data/demo/files/`** to `/home/data/demo/files/`.
 4. Restart the app; verify `/api/demo/tags` lists the topic tags.
 
 **Option B — seed on the server with the API key** (the pre-processed
