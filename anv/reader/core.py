@@ -74,10 +74,27 @@ SECTION_MARKERS = [
     ("headnote", re.compile(r"^CASE SUMMARY\s*:?\s*$", re.I)),
 ]
 
-# Decision date at the end (§18): never the cover "Printed:" date, never the
-# e-filing timestamp.
-DATED_RE = re.compile(r"^(Dated|Bertarikh)\s*[:：]\s*(.+)$",
+# Decision date (§18): 'Dated:'/'Bertarikh:' at the end, or a standalone
+# date line near the head (real MLJ: '12 April 1993' after court/judge).
+# Never the cover "Printed:" date, never the e-filing timestamp.
+DATED_RE = re.compile(r"^(Dated|Bertarikh)\b\s*(.+)$",
                       re.IGNORECASE | re.MULTILINE)
+DATE_LINE_RE = re.compile(
+    r"^\s*(\d{1,2}\s+(?:January|February|March|April|May|June|July|"
+    r"August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|"
+    r"Aug|Sep|Sept|Oct|Nov|Dec|Januari|Februari|Mac|Mei|Jun|Julai|Ogos|"
+    r"Oktober|Disember)\s+\d{4})[.,]?\s*$",
+    re.IGNORECASE)
+
+# the date text inside a Dated/Bertarikh line, after junk words
+DATE_VALUE_RE = re.compile(
+    r"(\d{1,2}\s*(?:(?:st|nd|rd|th)|hb)?\s*(?:(?:day|hari)\s*(?:of)?\s*)?(?:haribulan\s*)?(?:of\s*)?"
+    r"(?:January|February|March|April|May|June|July|August|September|"
+    r"October|November|December|Januari|Februari|Mac|April|Mei|Jun|Julai|"
+    r"Ogos|September|Oktober|November|Disember)\s*,?\s*\d{4}"
+    r"|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}"
+    r"|\d{1,2}\s+\d{1,2}\s+\d{4})")
+
 EXPORT_DATE_RE = re.compile(r"Printed\s*[:：]\s*(.+)", re.IGNORECASE)
 
 # IC numbers, strict and loose (§8.1, §18): 740602-08-5027 and
@@ -350,8 +367,23 @@ def _extract_headnote_fields(text: str, reading: Reading) -> None:
     if held:
         reading.held = held.group(1).strip()
     dated = None
-    for m in DATED_RE.finditer(text):
-        dated = m.group(2).strip()  # the last one wins (it's at the end)
+    # the decision date line sits at the END (§18) — search the tail only,
+    # so mid-text 'dated ...' fragments never win
+    tail = text[-1200:]
+    for m in DATED_RE.finditer(tail):
+        # forms: 'Dated: 20 March 2026', 'Bertarikh: 10 Jun 2021',
+        # 'Dated this 5th day of October 2026.', 'Dated 13-03-2026'
+        value = DATE_VALUE_RE.search(m.group(2))
+        if value:
+            dated = value.group(1).strip()
+    if not dated:
+        # standalone date line in the header region (real MLJ: '12 April
+        # 1993' after court/judge/case-no)
+        for line in text.splitlines()[:60]:
+            m = DATE_LINE_RE.match(line)
+            if m:
+                dated = m.group(1).strip()
+                break
     reading.decision_date = dated
     # never the export date (§18)
     export = EXPORT_DATE_RE.search(text)
@@ -364,40 +396,148 @@ def _extract_headnote_fields(text: str, reading: Reading) -> None:
 
 
 def _find_court(text: str) -> str | None:
-    m = re.search(
-        r"((?:Federal|Appeal|High|Sessions|Magistrate)'?s? Court[^,\n]*"
-        r"|Mahkamah[^,\n]*|Court of Appeal[^,\n]*)",
-        text, re.IGNORECASE)
-    return m.group(1).strip() if m else None
+    """A standalone court line in the header region (real MLJ: court,
+    judge, case number, date on separate lines)."""
+    lines = text.splitlines()[:60]
+    caps_pat = re.compile(
+        r"^\s*\(?\s*((?:FEDERAL COURT|COURT OF APPEAL|HIGH COURT|"
+        r"SESSIONS COURT|MAGISTRATE'?S COURT|MAHKAMAH[^|]*|"
+        r"SUPREME COURT)[^\n]*?)\)?\s*$",
+        re.IGNORECASE)
+    for line in lines:
+        m = caps_pat.match(line.strip())
+        if m:
+            court = re.sub(r"\s+", " ", m.group(1)).strip(" |")
+            return court.rstrip("(").strip()
+    return None
 
 
 def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
     """The document's own citation: the citation adjacent to a 'X v Y'
-    party line (own head line), not a cited case inside the headnote."""
+    party line (own head line), not a cited case inside the headnote.
+    Portal layout: parties follow 'BETWEEN' with …APPELLANT/…RESPONDENT
+    markers; the case name is built from them."""
+    portal_case = _portal_case_name(text)
     own = re.search(
-        r"([A-Z][^\n]{2,80}?)\s+(?:v\.|lwn|versus)\s+([A-Z][^\n]{2,80}?)"
+        r"([A-Z][^\n]{2,80}?)\s+(?:v\.?|lwn|versus|LAWAN)\s+([A-Z][^\n]{2,80}?)"
         r"\s*((?:\[\d{4}\]\s*(?:\d+\s+)?"
         r"(?:MLJU?|CLJ|AMR|MLRA|MLRH|CLJ\s*Rep|ANV-TEST)\s*\d+"
         r"|\(\d{4}\)\s*CLJ\s*Rep\s*\d+))",
         text)
+    citation = None
     if own:
-        citation = own.group(3)
-        citation = re.sub(r"\s+", " ", citation)
-        case_name = re.sub(
-            r"\s+", " ",
-            f"{own.group(1).strip()} v {own.group(2).strip()}")
+        citation = re.sub(r"\s+", " ", own.group(3))
+        if portal_case:
+            return citation, portal_case
+        # the real case line is the one containing this match — take the
+        # whole line minus the citation and minus cover-sheet prefixes
+        line = text[max(0, text.rfind("\n", 0, own.start()) + 1):
+                    text.find("\n", own.end())]
+        line = line.replace(citation, "").strip()
+        for junk in ("Search Terms:", "Client/Matter:"):
+            if junk in line:
+                line = line.split(junk)[-1].strip().lstrip("-")
+        if " lwn " not in line and " v " not in line and \
+                " dan satu lagi " not in line:
+            line = f"{own.group(1).strip()} v {own.group(2).strip()}"
+        case_name = re.sub(r"\s+", " ", line).strip(" -,")
+        case_name = re.sub(r"^\s*\d+\.\s*", "", case_name)
         return citation, case_name
-    m = CITATION_RE.search(text)
-    citation = m.group(0) if m else None
-    case = re.search(
-        r"([A-Z][A-Za-z.'&()\[\] ]+?)\s+(?:v\.?|lwn|versus)\s+"
-        r"([A-Z][A-Za-z.'&()\[\] ]+?)(?:\s*\[|\n)",
+    if portal_case:
+        # no own citation (portal files have none): the portal case name is
+        # the document's own name
+        return None, portal_case
+    # last resort: the first 'X v Y' line in the head region (press
+    # summaries, no citation): a party line with no citation following
+    for line in text.splitlines()[:40]:
+        m = re.match(
+            r"^\s*(?:\d+\.\s*)?([A-Z][^,;:\n]{3,70}?)\s+"
+            r"(?:v\.?|lwn|versus|LAWAN)\s+"
+            r"([A-Z][^,;:\n]{3,70}?)\s*$", line)
+        if m:
+            return None, re.sub(
+                r"\s+", " ",
+                f"{m.group(1).strip()} v {m.group(2).strip()}")
+    return None, None
+
+
+def _portal_case_name(text: str) -> str | None:
+    """Parties between 'BETWEEN'/'ANTARA' and 'AND'/'DAN' (court-portal
+    header, §18): the lead party on each side, …ROLE suffixes stripped,
+    matter-blocks and (IC/passport) lines dropped. Also handles the BM
+    'X …PERAYU / LAWAN / Y' shape with no BETWEEN marker."""
+    m = re.search(r"^\s*(?:BETWEEN|ANTARA)\s*$",
+                  text, re.IGNORECASE | re.MULTILINE)
+    if m:
+        block = text[m.end():m.end() + 2000]
+        end = re.search(r"^\s*(?:AND|DAN)\s*$", block,
+                        re.IGNORECASE | re.MULTILINE)
+        if end:
+            return _pair_from_sides(block[:end.start()],
+                                    block[end.end():])
+    # BM shape: 'X …PERAYU' (possibly with (No. K/P: …) lines) / 'LAWAN' /
+    # 'Y …PELAKU/RESPONDEN' — a standalone LAWAN line splits the parties
+    m = re.search(r"^\s*LAWAN\s*$", text,
+                  re.IGNORECASE | re.MULTILINE)
+    if m:
+        before = text[max(0, m.start() - 600):m.start()]
+        after = text[m.end():m.end() + 400]
+        pair = _pair_from_sides(before, after)
+        if pair:
+            return pair
+    # BM same-line: 'PENDAKWA RAYA LAWAN ZHOU QIANG' after the case number
+    m = re.search(
+        r"^\s*([A-Z][A-Za-z .&'()\-]{3,60}?)\s+LAWAN\s+"
+        r"([A-Z][A-Za-z .&'()\-]{3,60}?)\s*$",
+        text, re.MULTILINE)
+    if m:
+        return f"{m.group(1).strip()} v {m.group(2).strip()}"
+    # parties before a standalone AND without BETWEEN (P19 shape):
+    # numbered/role lines right after the application number
+    m = re.search(
+        r"(NO\.?:?\s*[A-Z0-9()\-/]{4,})\s*\n"
+        r"((?:\s*(?:\d+\.\s*)?[A-Z][^\n]*\n){1,3})"
+        r"\s*AND\s*\n"
+        r"\s*([A-Z][^\n]*?(?:…|\.\.\.)[^\n]*)",
         text)
-    case_name = None
-    if case:
-        case_name = re.sub(r"\s+", " ",
-                           f"{case.group(1).strip()} v {case.group(2).strip()}")
-    return citation, case_name
+    if m:
+        left_lines = m.group(2)
+        right_line = m.group(3)
+        left = _pair_from_sides(left_lines, right_line)
+        if left:
+            return left
+    # 'Summary of X v Y ...' line (press summaries)
+    m = re.search(
+        r"^\s*(?:Summary of|Ringkasan)\s+(.+?)\s*$",
+        text, re.IGNORECASE | re.MULTILINE)
+    if m:
+        name = m.group(1).strip()
+        name = re.split(r"…|\.\.\.", name)[0].strip()
+        return name
+    return None
+
+
+def _pair_from_sides(left: str, right: str) -> str | None:
+    def clean(side: str) -> str | None:
+        lines = [ln.strip() for ln in side.splitlines() if ln.strip()]
+        lines = [re.sub(r"^\d+\.\s*", "", ln) for ln in lines]
+        cleaned = []
+        for ln in lines:
+            if ln.startswith("(") or ln.startswith("["):
+                continue          # passport/IC line, matter block
+            # 'LIM GUAN ENG …  APPELLANT' → keep the party, drop the role
+            ln = re.split(r"…|\.\.\.", ln)[0].strip()
+            if ln and not re.match(r"^(DALAM|IN THE|PERBICARAAN|RAYUAN|"
+                                   r"KES|COURT|MAHKAMAH|ANTARA|BETWEEN|"
+                                   r"NO\.|APPEAL|APPLICATION)\b", ln, re.I):
+                cleaned.append(ln)
+        return cleaned[-1] if cleaned else None
+
+    left_name = clean(left)
+    right_name = clean(right)
+    if not left_name or not right_name:
+        return None
+    return f"{left_name} v {right_name}"
 
 
 def _find_in_text_citations(text: str) -> list[dict]:

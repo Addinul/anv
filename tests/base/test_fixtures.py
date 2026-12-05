@@ -155,8 +155,8 @@ def test_export_date_is_not_decision_date(texts):
     'Dated:'/Bertarikh' at the end."""
     s01 = texts["s01_reported_mlj_star_pages.pdf"]
     assert "Printed: 15 January 2023" in s01
-    assert "Dated: 20 Fictional 2099" in s01
+    assert "Dated: 20 March 2099" in s01
     s06 = texts["s06_court_portal_footer.pdf"]
     # e-filing timestamp present but Bertarikh is the decision date
     assert "09:41:12" in s06
-    assert "Bertarikh: 7 Fictional 2099" in s06
+    assert "Bertarikh: 7 April 2099" in s06

@@ -74,7 +74,7 @@ def test_s01_cover_sheet_skipped():
     reading = read_pages(_pages("s01_reported_mlj_star_pages.pdf"))
     assert reading.cover_sheet_skipped
     # the export date is on the cover; it must not become the decision date
-    assert reading.decision_date == "20 Fictional 2099"
+    assert reading.decision_date == "20 March 2099"
     assert "Printed" not in (reading.decision_date or "")
 
 
@@ -85,7 +85,7 @@ def test_s06_efiling_footer_stripped():
     assert "eFILING" not in joined
     assert "S/N" not in joined
     # the timestamp never becomes the decision date
-    assert reading.decision_date == "7 Fictional 2099"
+    assert reading.decision_date == "7 April 2099"
     assert "09:41" not in (reading.decision_date or "")
 
 

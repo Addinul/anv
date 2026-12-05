@@ -46,7 +46,7 @@ def test_process_writes_judgment_row(seeded, fake_client):
                             (doc_id,)).fetchone()
     assert row["case_name"] and "Fictional Pioneer" in row["case_name"]
     assert "ANV-TEST 381" in row["citation"]
-    assert row["decision_date"] == "20 Fictional 2099"
+    assert row["decision_date"] == "20 March 2099"
     assert status["status"] == "processed"
 
 

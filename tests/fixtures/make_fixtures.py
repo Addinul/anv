@@ -165,7 +165,7 @@ def build_s01() -> list[str]:
         "required standard and is dismissed.",
         "",
         "Fictional Jaya B. Fictional JCA",
-        "Dated: 20 Fictional 2099",
+        "Dated: 20 March 2099",
     ]
     return lines
 
@@ -202,7 +202,7 @@ def build_s02() -> list[str]:
         "[20]Jaminan mesti mencukupi untuk memastikan kehadiran tertuduh",
         "tetapi tidak boleh bersifat menghukum.",
         "",
-        "Bertarikh: 10 Fictional 2099",
+        "Bertarikh: 10 June 2099",
     ]
     return lines
 
@@ -244,7 +244,7 @@ def build_s03() -> list[str]:
         "bank.",
         "",
         "Fictional Maria B. Fictional JC",
-        "Dated: 3 Fictional 2099",
+        "Dated: 3 July 2099",
     ]
     return lines
 
@@ -283,7 +283,7 @@ def build_s04() -> list[str]:
         "[4]The judgment is set aside with costs.",
         "",
         "Fictional Lim B. Fictional JC",
-        "Dated: 14 Fictional 2099",
+        "Dated: 14 August 2099",
     ]
     return lines
 
@@ -314,7 +314,7 @@ def build_s05() -> list[str]:
         "Guarantor Sdn Bhd [2099] 3 ANV-TEST 737 (folld) berhubung",
         "keperluan membuktikan penipuan dengan jelas.",
         "",
-        "Bertarikh: 25 Fictional 2099",
+        "Bertarikh: 25 February 2099",
     ]
     return lines
 
@@ -344,7 +344,7 @@ def build_s06() -> list[str]:
         "5.  Bail is fixed at RM9,000 with one surety. The passport remains",
         "with the court.",
         "",
-        "Bertarikh: 7 Fictional 2099",
+        "Bertarikh: 7 April 2099",
     ]
     footer = ("05/12/2099 09:41:12 FA-99-77/2099 Kand. 1 S/N 9991234"
               " **Note : Serial number will be used to verify the"
