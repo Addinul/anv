@@ -78,10 +78,37 @@ class IlmuWrapper:
         self.client = client          # openai-compatible (real or fake)
         self.store = store
         self.workspace_id = workspace_id
+        self._pending: list[CallRecord] = []
 
     # -- logging ------------------------------------------------------------
 
     def _log(self, record: CallRecord) -> None:
+        """Log on the wrapper's own connection.
+
+        A caller may hold a write transaction on the store while an AI call
+        runs (e.g. reader flow: insert document, then read it with the LLM).
+        Opening a second connection inside that transaction would deadlock on
+        SQLite's single writer, so when a write transaction is open we park
+        the record and flush it on the next transaction-less log (or
+        flush_now()). Never nest a write across an AI call in new code —
+        this is the safety net for the shared base.
+        """
+        import sqlite3
+        try:
+            self._log_now(record)
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                raise
+            self._pending.append(record)
+
+    _pending: list  # declared for type readers; real init in __init__
+
+    def flush_now(self) -> None:
+        """Force-drain parked records (call after the caller's txn commits)."""
+        while self._pending:
+            self._log_now(self._pending.pop(0))
+
+    def _log_now(self, record: CallRecord) -> None:
         with self.store.connect() as db:
             self.store.log_ai_call(
                 db, self.workspace_id, record.feature, record.model,
@@ -95,6 +122,21 @@ class IlmuWrapper:
                 latency_ms=record.latency_ms,
                 ok=record.ok,
             )
+            # Also drain anything parked by _log while this write is open.
+            while self._pending:
+                parked = self._pending.pop(0)
+                self.store.log_ai_call(
+                    db, self.workspace_id, parked.feature, parked.model,
+                    parked.billing,
+                    prompt_tokens=parked.prompt_tokens,
+                    cached_tokens=parked.cached_tokens,
+                    completion_tokens=parked.completion_tokens,
+                    audio_seconds=parked.audio_seconds,
+                    chars=parked.chars,
+                    est_rm=parked.est_rm,
+                    latency_ms=parked.latency_ms,
+                    ok=parked.ok,
+                )
 
     def _billing(self, model: str) -> str:
         return "plan" if model in PLAN_MODELS else "payg"
