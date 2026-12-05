@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from anv.ilmu import (
+    AIRateLimited,
     AIUnavailable,
     BASE_URL,
     NO_CAPTURE_HEADER,
@@ -13,7 +14,7 @@ from anv.ilmu import (
 )
 
 
-# -- fix 2: rerank via POST /v1/rerank ----------------------------------------
+# -- fix 2/5: rerank endpoint, ILMU response shape ---------------------------
 
 
 def test_rerank_posts_to_rerank_endpoint(store, fake_client, rerank_server):
@@ -21,7 +22,8 @@ def test_rerank_posts_to_rerank_endpoint(store, fake_client, rerank_server):
     result = wrapper.rerank("search", "bge-reranker",
                             query="service of writ",
                             documents=["para one", "para two"], top_n=10)
-    assert result["results"][0] == {"index": 1, "score": 0.9}
+    # ILMU docs: results[].index and results[].relevance_score (probe fix 5)
+    assert result["results"][0] == {"index": 1, "relevance_score": 0.9}
     call = rerank_server["calls"][0]
     assert call["url"] == f"{BASE_URL}/rerank"
     assert call["json"] == {
@@ -29,8 +31,8 @@ def test_rerank_posts_to_rerank_endpoint(store, fake_client, rerank_server):
         "documents": ["para one", "para two"], "top_n": 10,
     }
     with store.connect() as db:
-        model, ok = db.execute("SELECT model, ok FROM ai_calls").fetchone()
-    assert (model, ok) == ("bge-reranker", 1)
+        row = db.execute("SELECT model, ok FROM ai_calls").fetchone()
+    assert tuple(row) == ("bge-reranker", 1)
 
 
 def test_rerank_402_maps_to_credit_unavailable(store, fake_client, rerank_server):
@@ -41,41 +43,98 @@ def test_rerank_402_maps_to_credit_unavailable(store, fake_client, rerank_server
     assert exc.value.reason == "credit"
     # the failed call is still logged (ok=0), never a raw error upstream
     with store.connect() as db:
-        ok = db.execute("SELECT ok FROM ai_calls").fetchone()[0]
-    assert ok == 0
+        ok = db.execute("SELECT ok FROM ai_calls").fetchone()
+    assert tuple(ok) == (0,)
 
 
-def test_rerank_429_maps_to_quota_unavailable(store, fake_client, rerank_server):
+def test_rerank_429_without_billing_code_is_rate_limit(
+        store, fake_client, rerank_server):
+    """Probe fix 3: a bare 429 (no x-ilmu-error-code) is a rate limit —
+    retried with backoff, and when it persists it raises AIRateLimited,
+    NOT AIUnavailable('quota') — the UI must not say 'paused for today'."""
+    from anv.ilmu import AIRateLimited
+
     rerank_server["status"] = 429
     wrapper = IlmuWrapper(fake_client, store, "demo")
-    with pytest.raises(AIUnavailable) as exc:
+    with pytest.raises(AIRateLimited):
         wrapper.rerank("search", "bge-reranker", query="q", documents=["d"])
-    assert exc.value.reason == "quota"
 
 
-def test_rerank_x_ilmu_error_code_header(store, fake_client, rerank_server):
+def test_rerank_billing_error_codes(store, fake_client, rerank_server):
+    """x-ilmu-error-code decides: billing.no_allocation → credit,
+    billing.token_quota_exhausted → quota (probe fix 3, ILMU docs)."""
     import httpx
 
     class FakeResponse:
-        status_code = 400
-        text = "err"
-        headers = {"x-ilmu-error-code": "insufficient_credit"}
+        def __init__(self, code, status):
+            self.status_code = status
+            self.text = "err"
+            self.headers = {"x-ilmu-error-code": code}
 
         def raise_for_status(self):
-            raise httpx.HTTPStatusError("err", request=None, response=self)
+            if self.status_code >= 400:
+                raise httpx.HTTPStatusError("err", request=None, response=self)
 
-    import anv.ilmu as ilmu_mod
+    def make_post(code, status):
+        def fake_post(url, json=None, headers=None, timeout=None):
+            return FakeResponse(code, status)
+        return fake_post
+
+    wrapper = IlmuWrapper(fake_client, store, "real")
+    orig = httpx.post
+    try:
+        httpx.post = make_post("billing.no_allocation", 402)
+        with pytest.raises(AIUnavailable) as exc:
+            wrapper.rerank("search", "bge-reranker", query="q", documents=["d"])
+        assert exc.value.reason == "credit"
+
+        httpx.post = make_post("billing.token_quota_exhausted", 429)
+        with pytest.raises(AIUnavailable) as exc:
+            wrapper.rerank("search", "bge-reranker", query="q", documents=["d"])
+        assert exc.value.reason == "quota"
+
+        # code wins over status: 402 status + quota code → quota
+        httpx.post = make_post("billing.token_quota_exhausted", 402)
+        with pytest.raises(AIUnavailable) as exc:
+            wrapper.rerank("search", "bge-reranker", query="q", documents=["d"])
+        assert exc.value.reason == "quota"
+    finally:
+        httpx.post = orig
+
+
+def test_rerank_rate_limit_retries_then_succeeds(store, fake_client, rerank_server):
+    """Probe fix 3: a transient bare 429 is retried and the call succeeds."""
+    import httpx
+
+    attempts = {"n": 0}
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+        headers = {}
+
+        def json(self):
+            return {"results": [{"index": 0, "relevance_score": 0.7}]}
+
+    class RateLimitedResponse:
+        status_code = 429
+        text = "slow down"
+        headers = {}
 
     def fake_post(url, json=None, headers=None, timeout=None):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            return RateLimitedResponse()
         return FakeResponse()
 
     orig = httpx.post
     httpx.post = fake_post
     try:
         wrapper = IlmuWrapper(fake_client, store, "real")
-        with pytest.raises(AIUnavailable) as exc:
-            wrapper.rerank("search", "bge-reranker", query="q", documents=["d"])
-        assert exc.value.reason == "credit"   # from the header, not the status
+        result = wrapper.rerank("search", "bge-reranker", query="q",
+                                documents=["d"])
+        assert result["results"][0]["relevance_score"] == 0.7
+        assert attempts["n"] == 2          # one retry
     finally:
         httpx.post = orig
 

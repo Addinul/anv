@@ -68,16 +68,32 @@ FRIENDLY_PAUSED_MESSAGE = (
 
 
 class AIUnavailable(Exception):
-    """402 (no credit) or 429 (quota) from ILMU, or the daily RM cap tripped.
+    """402/429 with a billing cause, or the daily RM cap tripped.
 
-    Carries a reason ("credit" | "quota" | "cap"); callers map this to the
-    friendly §8.10 message, never a raw error.
+    Reasons: "credit" (billing.no_allocation / 402), "quota"
+    (billing.token_quota_exhausted), "cap" (daily RM cap). Callers map this
+    to the friendly §8.10 message, never a raw error.
     """
 
     def __init__(self, reason: str, detail: str = ""):
         self.reason = reason
         self.detail = detail
         super().__init__(f"AI unavailable ({reason}): {detail}")
+
+
+class AIRateLimited(Exception):
+    """A bare 429 with no billing error code: a rate limit, not a pause.
+
+    The wrapper retries these with backoff; if retries exhaust, the caller
+    may retry later — it must NOT show 'live AI is paused for today'.
+    """
+
+
+# x-ilmu-error-code (ILMU docs) → AIUnavailable reason.
+_ERROR_CODE_REASONS = {
+    "billing.no_allocation": "credit",
+    "billing.token_quota_exhausted": "quota",
+}
 
 
 @dataclass
@@ -137,15 +153,41 @@ class IlmuWrapper:
 
     @staticmethod
     def _raise_unavailable(response) -> None:
-        """Map a 402/429 (or x-ilmu-error-code) response to AIUnavailable,
-        reading the header when ILMU sends it (review fix 4)."""
+        """Map an ILMU error response (probe fix 3).
+
+        Priority: the x-ilmu-error-code header (ILMU docs) decides; without
+        it, 402 → credit and 429 → a bare rate limit (AIRateLimited — retry,
+        never 'paused for today').
+        """
         code = response.headers.get("x-ilmu-error-code", "")
-        if code == "insufficient_credit" or response.status_code == 402:
-            raise AIUnavailable("credit", str(response.text)[:200])
-        if code in ("rate_limited", "quota_exceeded") or \
-                response.status_code == 429:
-            raise AIUnavailable("quota", str(response.text)[:200])
+        snippet = str(response.text)[:200]
+        reason = _ERROR_CODE_REASONS.get(code)
+        if reason:
+            raise AIUnavailable(reason, f"{code}: {snippet}")
+        if response.status_code == 402:
+            raise AIUnavailable("credit", snippet)
+        if response.status_code == 429:
+            raise AIRateLimited(snippet)
         response.raise_for_status()
+
+    def _call_with_retry(self, feature: str, model: str, do_call, *,
+                         backoff_base: float = 0.5):
+        """Run an AI call, retrying bare 429 rate limits with backoff.
+
+        Billing 402/429s (AIUnavailable) are not retried — they mean the
+        day is over for that workspace. Retries are capped at
+        API_MAX_RETRIES.
+        """
+        import time
+        attempts = 1 + max(0, API_MAX_RETRIES)
+        for attempt in range(attempts):
+            try:
+                return do_call()
+            except AIRateLimited:
+                if attempt == attempts - 1:
+                    raise
+                time.sleep(backoff_base * (2 ** attempt))
+        raise AIRateLimited("unreachable")
 
     # -- logging ------------------------------------------------------------
 
@@ -222,29 +264,47 @@ class IlmuWrapper:
 
     @staticmethod
     def _map_sdk_unavailable(exc: Exception) -> None:
-        """SDK exceptions carry status_code; map 402/429 to AIUnavailable so
-        callers show the friendly message (review fix 4)."""
+        """SDK exceptions carry status_code (+ possibly response headers);
+        map billing 402/429 to AIUnavailable and bare 429 to AIRateLimited
+        (probe fix 3)."""
         status = getattr(exc, "status_code", None) or getattr(
             getattr(exc, "response", None), "status_code", None)
-        if status in (402, 429):
-            reason = "credit" if status == 402 else "quota"
-            raise AIUnavailable(reason, str(exc)[:200]) from exc
+        if status is None:
+            return
+        response = getattr(exc, "response", None)
+        code = ""
+        if response is not None:
+            headers = getattr(response, "headers", {}) or {}
+            code = headers.get("x-ilmu-error-code", "")
+        reason = _ERROR_CODE_REASONS.get(code)
+        if reason:
+            raise AIUnavailable(reason, f"{code}: {str(exc)[:200]}") from exc
+        if status == 402:
+            raise AIUnavailable("credit", str(exc)[:200]) from exc
+        if status == 429:
+            raise AIRateLimited(str(exc)[:200]) from exc
 
     # -- chat ---------------------------------------------------------------
 
     def chat(self, feature: str, model: str, *, messages, **params) -> Any:
-        """One chat completion. Returns the response object; logs the call."""
+        """One chat completion. Returns the response object; logs the call.
+        Bare 429 rate limits retry with backoff; billing 402/429 raise
+        AIUnavailable."""
         import time
         self._guard_no_open_write()
         self._check_cap(model)
         started = time.perf_counter()
         ok = True
         response = None
-        try:
-            response = self.client.chat.completions.create(
+
+        def do_call():
+            return self.client.chat.completions.create(
                 model=model, messages=messages,
                 extra_headers=NO_CAPTURE_HEADER, **params,
             )
+
+        try:
+            response = self._call_with_retry(feature, model, do_call)
             return response
         except Exception as exc:
             ok = False
@@ -276,14 +336,19 @@ class IlmuWrapper:
         started = time.perf_counter()
         ok = True
         response = None
-        try:
-            response = self.client.embeddings.create(
+
+        def do_call():
+            return self.client.embeddings.create(
                 model=model, input=inputs,
                 extra_headers=NO_CAPTURE_HEADER,
             )
+
+        try:
+            response = self._call_with_retry(feature, model, do_call)
             return response
-        except Exception:
+        except Exception as exc:
             ok = False
+            self._map_sdk_unavailable(exc)
             raise
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
@@ -305,8 +370,10 @@ class IlmuWrapper:
     def rerank(self, feature: str, model: str, *, query, documents, top_n=10) -> Any:
         """bge-reranker: POST https://api.ilmu.ai/v1/rerank (model, query,
         documents, top_n) with the no-capture header. Not part of the openai
-        SDK surface, so this uses httpx directly.
-        Returns the parsed JSON body: {"results": [{"index": i, "score": s}]}.
+        SDK surface, so this uses httpx directly. Bare 429s retry with
+        backoff; billing 402/429 raise AIUnavailable.
+        Returns the parsed JSON body:
+        {"results": [{"index": i, "relevance_score": s}, ...]} per ILMU docs.
         """
         import json as _json
         import time
@@ -322,7 +389,8 @@ class IlmuWrapper:
         status = None
         body_text = None
         response = None
-        try:
+
+        def do_call():
             response = httpx.post(
                 url, json=payload,
                 headers=self._headers(), timeout=self.timeout,
@@ -331,6 +399,9 @@ class IlmuWrapper:
             if status >= 400 or response.headers.get("x-ilmu-error-code"):
                 self._raise_unavailable(response)
             return response.json()
+
+        try:
+            return self._call_with_retry(feature, model, do_call)
         except AIUnavailable:
             ok = False
             raise
@@ -359,15 +430,20 @@ class IlmuWrapper:
         started = time.perf_counter()
         ok = True
         response = None
-        try:
+
+        def do_call():
             with open(audio_path, "rb") as fh:
-                response = self.client.audio.transcriptions.create(
+                return self.client.audio.transcriptions.create(
                     model=model, file=fh,
                     extra_headers=NO_CAPTURE_HEADER,
                 )
+
+        try:
+            response = self._call_with_retry(feature, model, do_call)
             return response
-        except Exception:
+        except Exception as exc:
             ok = False
+            self._map_sdk_unavailable(exc)
             raise
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
@@ -386,14 +462,19 @@ class IlmuWrapper:
         started = time.perf_counter()
         ok = True
         response = None
-        try:
-            response = self.client.audio.speech.create(
+
+        def do_call():
+            return self.client.audio.speech.create(
                 model=model, input=text,
                 extra_headers=NO_CAPTURE_HEADER, **params,
             )
+
+        try:
+            response = self._call_with_retry(feature, model, do_call)
             return response
-        except Exception:
+        except Exception as exc:
             ok = False
+            self._map_sdk_unavailable(exc)
             raise
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)

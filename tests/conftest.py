@@ -151,9 +151,10 @@ def rerank_server(store, monkeypatch):
             "rerank must send the no-capture header"
         state["calls"].append({"url": url, "json": json, "headers": headers})
         body = state["body"] if state["body"] is not None else {
+            # ILMU rerank response shape: results[].index + relevance_score
             "results": [
-                {"index": 1, "score": 0.9},
-                {"index": 0, "score": 0.4},
+                {"index": 1, "relevance_score": 0.9},
+                {"index": 0, "relevance_score": 0.4},
             ]
         }
         return FakeResponse(state["status"], body)
