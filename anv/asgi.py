@@ -1,0 +1,28 @@
+"""Production entrypoint for Azure App Service (spec §16.8).
+
+App Service runs the startup command from `.deployment`/Oryx config:
+    gunicorn -w 1 -k uvicorn.workers.UvicornWorker anv.asgi:app
+One worker because /home is a network share and SQLite is single-writer.
+Data (SQLite DB + uploaded files) lives under /home/data.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from anv.api import create_app
+from anv.store import Store
+
+DATA_DIR = Path(os.environ.get("ANV_DATA_DIR", "/home/data"))
+
+
+def build_app():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    store = Store(DATA_DIR / "anv.db", journal_delete=True)
+    with store.connect() as db:
+        store.init_schema(db)
+    return create_app(store)
+
+
+app = build_app()

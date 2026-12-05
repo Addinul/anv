@@ -40,6 +40,16 @@ def create_app(store: Store) -> FastAPI:
     def health():
         return {"ok": True}
 
+    @app.get("/healthz")
+    def healthz():
+        """App Service health-check probe: app is up and the store answers."""
+        try:
+            with store.connect() as db:
+                db.execute("SELECT 1 FROM settings LIMIT 1")
+        except Exception:
+            return JSONResponse(status_code=503, content={"ok": False})
+        return {"ok": True}
+
     if WEB_DIR.exists():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
 

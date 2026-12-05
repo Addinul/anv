@@ -206,17 +206,25 @@ CREATE TABLE IF NOT EXISTS settings (
 
 WORKSPACES = ("real", "demo")
 
+BUSY_TIMEOUT_SECONDS = 10
+
 
 class Store:
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, journal_delete: bool = False):
         self.path = Path(path)
+        # Azure App Service: /home is a network share — one worker,
+        # journal_mode=DELETE (no WAL) and a busy timeout (spec §16.8).
+        self.journal_delete = journal_delete
 
     @contextmanager
     def connect(self):
         """Yield a connection with foreign_keys ON inside a transaction."""
-        db = sqlite3.connect(self.path)
+        db = sqlite3.connect(self.path, timeout=BUSY_TIMEOUT_SECONDS)
+        if self.journal_delete:
+            db.execute("PRAGMA journal_mode = DELETE")
+        else:
+            db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA foreign_keys = ON")
-        db.execute("PRAGMA journal_mode = WAL")
         try:
             db.execute("BEGIN")
             yield db
