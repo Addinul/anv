@@ -796,6 +796,11 @@ it: Render Starter + 1 GB disk, Singapore.
 
 ## 17. Wave 1 team split and contracts (5 Dec night) — so four seats can build in parallel
 
+**Update (5 Dec night): solo build first.** Until Wave 1 works end to end, seat 1 builds every area alone
+(A → B → D, in phases, one ILMUcode session per phase, Claude reviews between phases); teammates collect
+public judgments (`docs/demo-sources.md`). Work goes straight to `main` in small commits with tests (no PRs or
+branch protection yet). The split below applies once the product works and the team joins.
+
 **17.1 Who builds what**
 | Seat | Area | Builds (Wave 1) | Owns these paths |
 |---|---|---|---|
