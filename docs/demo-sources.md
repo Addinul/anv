@@ -48,6 +48,10 @@ mirror those topics:
 - **Bail: done (8 text-layer cases, P11–P18).** Optional: one or two more about the *amount* of bail
   (quantum) with a text layer; the portal's search "bail" has 6 pages, pages 4–6 not yet checked.
 - **Striking out: need ~4** (O. 18 r. 19 Rules of Court 2012; "striking out" + "plainly and obviously").
+  Claude's attempt on 5 Dec night failed: the portal's search returned server errors (HTTP 500) for
+  `striking out` and `striking` (the earlier `bail` search worked, so it may be load or a temporary fault —
+  retry later, or try `strike`, `O. 18`, `Aturan 18`, `pembatalan` with **Jenis Kes = Sivil**). CommonLII
+  Malaysia sits behind a "verify you are human" check, so it needs a person.
 - Default judgment is no longer a priority (P6 stays as a distractor).
 
 ### Where to search
