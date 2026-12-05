@@ -57,7 +57,17 @@ class _Embeddings:
         if outer.fail_next:
             outer.fail_next = False
             raise RuntimeError("ILMU unavailable")
-        return outer.embed_response
+        # one embedding per input, deterministic per first input text
+        inputs = kwargs.get("input", [])
+        if isinstance(inputs, str):
+            inputs = [inputs]
+        seed = sum(ord(c) for c in str(inputs[0])) % 97 if inputs else 1
+        dim = outer.embed_dim
+        data = [SimpleNamespace(
+            embedding=[((seed + i + j) % 7) / 7.0 for j in range(dim)])
+            for i in range(len(inputs))]
+        return SimpleNamespace(
+            data=data, usage=SimpleNamespace(total_tokens=12))
 
 
 class _Transcriptions:
@@ -97,6 +107,7 @@ class FakeIlmuClient:
             usage=SimpleNamespace(total_tokens=12),
         )
         self.fail_next = False
+        self.embed_dim = 3
         self.chat = SimpleNamespace(completions=_Completions(self))
         self.embeddings = _Embeddings(self)
         self.audio = SimpleNamespace(

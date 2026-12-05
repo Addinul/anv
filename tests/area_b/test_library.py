@@ -1,0 +1,247 @@
+"""Area B: indexing, hybrid search, file card, brief (§17.2, §16.3-16.5)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from anv.ilmu import IlmuWrapper
+from anv.ingest.routes import insert_document, store_pdf
+from anv.library.card import Brief, FileCard
+from anv.library.search import Indexer, Search, _rrf
+from anv.reader.pipeline import ReaderPipeline
+from tests.conftest import FakeIlmuClient
+
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
+
+
+@pytest.fixture(scope="module")
+def _all_fixtures():
+    return ["s01_reported_mlj_star_pages.pdf",
+            "s02_mlju_paragraphs.pdf",
+            "s03_reported_mlj_star_and_paras.pdf",
+            "s04_reported_mlj_paras_no_star.pdf",
+            "s05_mlju_fully_bm.pdf"]
+
+
+@pytest.fixture()
+def client(store, rerank_stub):
+    """App client with the fake ILMU client injected for library routes."""
+    from anv.api import create_app
+    from fastapi.testclient import TestClient
+
+    app = create_app(store, ilmu_client_factory=FakeIlmuClient)
+    return TestClient(app)
+
+
+@pytest.fixture()
+def rerank_stub(monkeypatch):
+    """Patch httpx.post so wrapper.rerank never hits the real ILMU API."""
+    import httpx
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+        headers = {}
+
+        def json(self):
+            return {"results": [{"index": 0, "relevance_score": 0.9}]}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        return FakeResponse()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+
+@pytest.fixture()
+def library(store, _all_fixtures, rerank_stub):
+    """A processed demo library of 5 fixtures (fake AI everywhere)."""
+    fake = FakeIlmuClient()
+    wrapper = IlmuWrapper(fake, store, "demo")
+    pipeline = ReaderPipeline(store, wrapper)
+    ids = {}
+    for name in _all_fixtures:
+        data = (FIXTURES / name).read_bytes()
+        with store.connect(write=True) as db:
+            doc_id = insert_document(db, store, "demo", name, data)
+            store_pdf(store, "demo", data)
+        pipeline.process("demo", doc_id)
+        ids[name] = doc_id
+    return store, fake, ids
+
+
+def test_index_embeds_and_sets_indexed(library):
+    store, fake, ids = library
+    indexer = Indexer(store, IlmuWrapper(fake, store, "demo"))
+    n = indexer.index("demo")
+    assert n > 0
+    with store.connect() as db:
+        status = db.execute("SELECT status FROM documents WHERE id = ?",
+                            (ids["s01_reported_mlj_star_pages.pdf"],
+                             )).fetchone()
+        embedded = db.execute("SELECT COUNT(*) FROM embeddings"
+                              ).fetchone()[0]
+    assert status["status"] == "indexed"
+    assert embedded == n
+
+
+def test_search_finds_content(library):
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    hits = s.search("demo", "fraud unravels everything")
+    assert hits
+    assert any(h.case_name and "Fictional Pioneer" in h.case_name
+               for h in hits)
+    # every hit's document is in the library (anti-goal: never invent)
+    with store.connect() as db:
+        known = {r["id"] for r in db.execute(
+            "SELECT id FROM documents WHERE workspace_id = 'demo'")}
+    assert all(h.document_id in known for h in hits)
+
+
+def test_search_tag_first_no_ai_call(library):
+    """A tag match returns without any AI call (§16.3 'instant')."""
+    store, fake, ids = library
+    calls_before = len(fake.calls)
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    hits = s.search("demo", "Fraud")     # matches the catchword tag
+    assert len(fake.calls) == calls_before
+    assert hits
+
+
+def test_search_never_returns_other_workspace(library):
+    """Scoped: a real-workspace document id can never appear in demo hits."""
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    hits = s.search("demo", "fraud")
+    with store.connect() as db:
+        real_ids = {r["id"] for r in db.execute(
+            "SELECT id FROM documents WHERE workspace_id = 'real'")}
+    assert all(h.document_id not in real_ids for h in hits)
+
+
+def test_rrf_fusion():
+    assert _rrf([[10, 11, 12], [11, 13]])[0] == 11   # in both lists
+    assert _rrf([]) == []
+    assert _rrf([[5]]) == [5]
+
+
+def test_file_card(library):
+    store, fake, ids = library
+    doc_id = ids["s01_reported_mlj_star_pages.pdf"]
+    card = FileCard(store).card("demo", doc_id)
+    assert card["case_name"] and "Fictional Pioneer" in card["case_name"]
+    assert "ANV-TEST 381" in card["citation"]
+    facets = {t["facet"] for t in card["tags"]}
+    assert "topic" in facets
+    assert card["authority_for"], "Held propositions expected"
+    for a in card["authority_for"]:
+        assert a["pinpoint"] and a["passage_id"]
+    # cites: s01 refers to Fictional Trader (s02's citation) — matched?
+    names = " ".join(c["case_name"] or "" for c in card["cites"])
+    assert names  # table present; matching covered in pipeline tests
+
+
+def test_file_card_cited_by(library):
+    """s02 cites s01 → s01's card shows cited_by including s02."""
+    store, fake, ids = library
+    s01 = ids["s01_reported_mlj_star_pages.pdf"]
+    s02 = ids["s02_mlju_paragraphs.pdf"]
+    # process s02 first so its citation can match s01
+    pipeline = ReaderPipeline(store, IlmuWrapper(FakeIlmuClient(), store,
+                                                 "demo"))
+    pipeline.process("demo", s02)
+    card = FileCard(store).card("demo", s01)
+    cited_by_ids = {c["document_id"] for c in card["cited_by"]}
+    assert s02 in cited_by_ids
+
+
+def test_file_card_404(client):
+    r = client.get("/api/demo/documents/999")
+    assert r.status_code == 404
+
+
+def test_brief_endpoint(library, client):
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    r = client.post("/api/demo/brief",
+                    json={"question": "When may a judgment be set aside"
+                                      " for fraud?"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["columns"]["for"]
+    assert isinstance(body["principles"], list)
+
+
+def test_brief_drops_unverified_passage_ids(library):
+    """A model line citing an unknown passage id is dropped (§16.5)."""
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    fake.chat_response = fake._chat_response(json.dumps({
+        "principles": [{"text": "Fraud unravels everything.",
+                        "passage_ids": [99999]}],
+        "for": [{"text": "A judgment may be set aside.",
+                 "passage_ids": [1]}],
+        "against": [],
+        "label_for": "Supports your position",
+        "label_against": "Against your position",
+    }))
+    b = Brief(store, IlmuWrapper(fake, store, "demo"))
+    result = b.brief("demo", "setting aside judgment obtained by fraud")
+    assert result["principles"] == []      # unknown id → dropped
+    # for-column items keep only sources that exist
+    for item in result["for"]:
+        for src in item["sources"]:
+            assert src["passage_id"] != 99999
+
+
+def test_brief_quote_verified_verbatim(library):
+    """Every quote is found verbatim in the passage (§8.3 step 7)."""
+    from anv.library.card import _verified_quote
+    passage = "The fraud exception is narrow. A mere assertion fails."
+    text = 'As stated: "The fraud exception is narrow." — indeed.'
+    quote = _verified_quote(text, passage)
+    assert quote == "The fraud exception is narrow."
+    # no quoted span → falls back to the passage's own first sentence
+    fallback = _verified_quote("no quotes here", passage)
+    assert "The fraud exception is narrow" in fallback
+
+
+def test_brief_landmark_from_db(library):
+    store, fake, ids = library
+    # s02, s04, s05 all cite s01 → s01 is the landmark
+    b = Brief(store, IlmuWrapper(fake, store, "demo"))
+    result = b.brief("demo", "fraud")
+    landmarks = result["landmark"]
+    assert landmarks
+    top = landmarks[0]
+    assert top["case_name"] and "Fictional Pioneer" in top["case_name"]
+    assert top["cited_by"] >= 2
+
+
+def test_passages_endpoint(library, client):
+    store, fake, ids = library
+    doc_id = ids["s03_reported_mlj_star_and_paras.pdf"]
+    r = client.get(f"/api/demo/documents/{doc_id}/passages")
+    assert r.status_code == 200
+    rows = r.json()
+    assert any(p["para_no"] == 2 for p in rows)
+    r = client.get(f"/api/demo/documents/{doc_id}/passages?focus="
+                   f"{rows[0]['passage_id']}")
+    assert r.json()[0]["highlight"] is True
+
+
+def test_search_endpoint_shape(library, client):
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    r = client.get("/api/demo/search", params={"q": "guarantee fraud"})
+    assert r.status_code == 200
+    for hit in r.json():
+        for key in ("document_id", "case_name", "citation", "snippet",
+                    "pinpoint", "passage_id", "score"):
+            assert key in hit

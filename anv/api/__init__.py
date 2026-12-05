@@ -24,7 +24,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent.parent / "web"
 _WS_PATH = re.compile(r"^/api/([^/]+)/")
 
 
-def create_app(store: Store) -> FastAPI:
+def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
     app = FastAPI(title="ANV", version="0.1.0")
     sessions = auth.Sessions(os.environ.get("SESSION_SECRET", "dev-secret"))
 
@@ -33,14 +33,15 @@ def create_app(store: Store) -> FastAPI:
     # seat 1 owns.
     from anv.demo.routes import router as demo_router
     from anv.ingest.routes import make_router as make_ingest_router
-    from anv.library.routes import router as library_router
+    from anv.library.routes import make_router as make_library_router
     from anv.organiser.routes import make_router as make_organiser_router
     from anv.reader.routes import make_router as make_reader_router
 
     app.include_router(make_ingest_router(store), prefix="/api")
     app.include_router(make_reader_router(store), prefix="/api")
     app.include_router(make_organiser_router(store), prefix="/api")
-    app.include_router(library_router, prefix="/api")
+    app.include_router(make_library_router(store, ilmu_client_factory),
+                        prefix="/api")
     app.include_router(demo_router, prefix="/api")
 
     @app.middleware("http")
