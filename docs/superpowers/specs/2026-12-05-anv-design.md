@@ -765,6 +765,26 @@ Landmark · Most recent · Not in your library  (from the citation graph, §14.3
   product. Format: heading per proposition, the point in one sentence, then each authority as
   "*Case name* [citation] at pinpoint: 'quote'".
 
+**16.7 Bail is the test case, not the product.** ANV is for his daily work across any area of law. Bail is
+only the first topic we verify with, because that's what he sent. So:
+- Nothing in code, prompts, tags or UI may be bail-specific. Topic tags come from whatever catchwords and
+  text each judgment has (criminal, civil, family, land…).
+- The research brief's two columns are generic: **"Supports your position" / "Against your position"**. The
+  model picks labels that fit the question when obvious (bail or sentencing → "Mitigate" / "Aggravate";
+  civil → "For the plaintiff" / "For the defendant"), otherwise the generic pair. He can flip which side is
+  "his".
+- The golden set starts with bail (§14.5) and must grow to at least two other topics as he sends more cases;
+  a test fails if any prompt or template contains topic-specific wording.
+
+**16.8 Hosting (decided 5 Dec).** Primary: **Azure App Service for Students** (Linux, Python 3.12, region
+Southeast Asia, **B1** plan paid from the student credit, Always On enabled). Fallback if the lecturer funds
+it: Render Starter + 1 GB disk, Singapore.
+- Data lives under `/home/data` (App Service's persistent storage). `/home` is a network share, so SQLite must
+  run with **one worker process**, `journal_mode=DELETE` (no WAL), and a busy timeout; if that proves unreliable,
+  move to an Azure B1s Linux VM with a local disk and Caddy for HTTPS.
+- Secrets go in App Service **Configuration → Application settings**, never in the repo.
+- Deploy from GitHub (`main`) via the Deployment Center / a GitHub Actions workflow; the URL goes in the README.
+
 **16.6 Build order (replaces §15.2)**
 | Tier | What |
 |---|---|
