@@ -28,6 +28,11 @@ Last reviewed commit: `e36642a` (R4–R8 fixes)
   right, courts nearly all found; paragraphs 25–265 per file; catchwords now a clean topic path.
   R6 DONE; R4, R5, R7 partly done (details below); R8 DONE except P8's date.
 
+- 03:23 — no commits or file changes for ~28 min. ILMUcode showed "Goal complete, ending task" with
+  R1, R4, R5, R9, R10 still OPEN. **Nudge:** Claude set a new /goal: "work through every OPEN item in this
+  file in fix order, tests + commit per item, no new features, stop only when no OPEN BLOCKER/MAJOR remain".
+  ILMUcode started working again.
+
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
 No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
