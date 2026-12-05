@@ -794,6 +794,97 @@ it: Render Starter + 1 GB disk, Singapore.
 | **Wave 2 (7 Dec)** | .docx submission outline; landmark / most recent / not-in-library; client-file tagging in the demo; Runs on ILMU panel; PWA install (iPhone) |
 | **Extras (§15.3 rules)** | Calendar + agenda + .ics + digests (he doesn't stress it); voice notes; spoken briefing; waveform; OCR for scans |
 
+## 17. Wave 1 team split and contracts (5 Dec night) — so four seats can build in parallel
+
+**17.1 Who builds what**
+| Seat | Area | Builds (Wave 1) | Owns these paths |
+|---|---|---|---|
+| 1 (Addin, lead) | Integration + QC | Merges PRs, keeps `main` deployable, real-user sessions, owner password, BUILD_LOG review | `anv/api/__init__.py` (router registration), `anv/store/`, `anv/ilmu/`, `.github/` |
+| 2 | **A — ingest, reader, tags** | Upload to Inbox; text extraction; LexisNexis layouts (§14.1–14.2); headnote parsing; tags + tag views (§16.1); citations table (§14.3) | `anv/ingest/`, `anv/reader/`, `anv/organiser/`, `tests/area_a/` |
+| 3 | **B — search, cards, brief** | Embeddings; hybrid search (§8.3); file card data incl. "Authority for" (§16.4); research brief (§14.4, §16.5, §16.7); Show me passages; golden set | `anv/library/`, `tests/area_b/` |
+| 4 | **D — UI + demo** | Screens: Inbox, Library tag tree, Research (search + brief), File card, Show me viewer, login; demo workspace seed from public judgments (§8.10) | `web/`, `anv/demo/`, `tests/area_d/` |
+Area C (quick questions) waits for wave 2. Nobody edits another seat's paths; shared files change only through seat 1.
+
+**17.2 Data contract (A writes, B and D read).** A document is "ready" when `documents.status = 'indexed'`
+is set by B after embeddings; A sets `'processed'` after it has written: `judgments` row, `paragraphs` rows
+(with `section`, `para_no`, `report_page`, `pdf_page`), `document_tags`, `citations`. B never parses PDFs; A never
+calls embeddings. B starts from **fixtures** of these rows (made-up or public-portal text, never LexisNexis)
+until A's reader lands.
+
+**17.3 API contract (backend ↔ UI).** All under `/api/{ws}/`, JSON unless noted, errors as
+`{"detail": "..."}`; AI unavailability returns 503 with `{"detail": FRIENDLY_PAUSED_MESSAGE, "reason": ...}`.
+| Method + path | Owner | Returns |
+|---|---|---|
+| `POST inbox` (multipart, PDFs) | A | `[{document_id, original_name, status}]` |
+| `GET inbox` | A | documents not yet `indexed`, with status and any `flags` |
+| `GET documents/{id}` | B | file card: `case_name, citation, court, decision_date, summary, tags[{id,facet,name,path}], authority_for[{proposition, pinpoint, quote, passage_id}], cites[], cited_by[]` |
+| `GET documents/{id}/pdf` | A | the PDF (`application/pdf`) |
+| `GET documents/{id}/passages?focus={passage_id}` | B | ordered passages with `section, para_no, report_page, pdf_page, text` and which to highlight |
+| `GET tags` | A | tag tree with counts per facet |
+| `GET tags/{id}/documents` | A | documents carrying the tag (the "folder") |
+| `POST documents/{id}/tags`, `DELETE documents/{id}/tags/{tag_id}` | A | updated tag list (user edits, never overwritten) |
+| `GET search?q=` | B | `[{document_id, case_name, citation, tags[], snippet, pinpoint, passage_id, score}]` |
+| `POST brief` `{question, side?}` | B | `{columns: [label_for, label_against], principles[{text, sources[{document_id, pinpoint, passage_id, quote}]}], for[], against[], landmark[], most_recent[], not_in_library[]}` |
+D builds every screen against these shapes with stub responses until the real routes land.
+
+**17.4 How work reaches `main`**
+- Each seat works on its own branch (`area-a`, `area-b`, `area-d`), pushes often, and opens a **pull request**
+  into `main`. No direct pushes to `main` except seat 1.
+- A `tests` workflow runs `pytest` on every pull request; a PR merges only when it is green and seat 1 (with a
+  Claude review) approves.
+- Build-log lines go in the PR description and in `build-log/seat-<n>.md` (one file per seat, so logs never
+  conflict); seat 1 folds them into `BUILD_LOG.md`.
+- Merge order for Wave 1: A's reader first, then B, then D; each rebases on `main` before merging.
+
+## 18. Data sets for building, testing and the demo (5 Dec night)
+
+The lawyer is busy, so we build and verify with three sets:
+
+| Set | What | Where it lives | Used for |
+|---|---|---|---|
+| **R — his 3 real files** | The LexisNexis PDFs he sent (Soo Shiok Liong, Tengku Adnan, Eu Chai Huat) | Real workspace only (and `private_samples/` on seat 2's machine) | Primary verification and the golden set; his real-use proof; short on-screen clips in the video with his consent (no cover sheet, no job number, no full text) |
+| **P — public real judgments** | ~15–20 judgments from public sources (Malaysian judiciary e-judgment portal, CommonLII Malaysia): ~8 on bail (quantum, conditions, refusal; including cases set R cites, e.g. *Manickam v PP*, *Anwar Ibrahim* bail ruling, so "not in your library" can be shown closing) and ~4 each on two other topics | Demo workspace; also loaded into the real workspace for testing | The judges' demo; proving ANV works beyond bail and beyond LexisNexis layouts (§16.7) |
+| **S — synthetic fixtures** | ~5 short fake judgments that copy the LexisNexis layouts exactly (cover sheet, headnote with catchwords, Held, BM summary, Cases referred to, `[*NNN]` star pages, `[n]` paragraphs) with clearly **fictional** parties, courts and citations (citation form `[2099] ANV-TEST 1`; first line "FICTIONAL TEST DOCUMENT") | Committed under `tests/fixtures/` | Automated tests of the reader, splitting, pinpoints and citation graph, since real LexisNexis text can't be committed |
+
+**Set R grew to 11 files (5 Dec night)**, all LexisNexis exports, kept in the git-ignored folder
+`Case Files Genuine/` (never committed, never in the demo):
+| Topic | Cases | Notes |
+|---|---|---|
+| Bail | Soo Shiok Liong [1993] 2 MLJ 381; Tengku Adnan [2019] MLJU 658; Eu Chai Huat [2021] MLJU 979 (BM) | Soo Shiok Liong cited by the other two |
+| Striking out | Bandar Builder [1993] 3 MLJ 36; Raja Zainal Abidin [1993] 3 MLJ 16; Jamboi ak Linggoh [2013] 8 MLJ 737; Ng Chia Wei [2019] 9 MLJ 332 | Bandar Builder cited by Ng Chia Wei; Jamboi prints 28 IC numbers (masking test) |
+| Res judicata | Asia Commercial Finance [1995] 3 MLJ 189; Kompleks Perkayuan Kelantan [2020] 6 MLJ 635 (BM, Court of Appeal) | Asia Commercial Finance cited by 3 others, including the BM case (cross-language landmark) |
+| Other civil procedure | Chee Pok Choy [2001] 4 MLJ 346 (impeaching a judgment for fraud); Malayan United Finance [2000] 2 MLJ 38 (BM, summary judgment) | Distractors for the two civil topics |
+
+New layout variants to support: reported MLJ with **both** `[*NNN]` star pages **and** `[n]` paragraphs
+(Jamboi, Kompleks Perkayuan), and reported MLJ with paragraphs but no star pages (Ng Chia Wei). Page 1 shows
+the LexisNexis **export date** (e.g. 15 January 2023) — never mistake it for the decision date. Golden-set
+questions for striking out and res judicata are drafted by the team and **confirmed by the lawyer** before
+they count.
+
+Set P's search shifts to mirror his topics: public **bail** and **striking out** judgments (default judgment
+is no longer needed).
+
+Rules:
+- **Every case in set P is verified** by a human opening the source page and the PDF: real name, citation,
+  court, date and URL recorded in `docs/demo-sources.md`. Nothing found by an AI is used unopened.
+- Set S is never shown as real and never placed in the demo workspace.
+- **Layout-aware, never layout-dependent.** The reader detects known layouts (LexisNexis MLJ, LexisNexis
+  MLJU, court portal; later CLJ) and uses their structure, but any other judgment PDF must still go through a
+  **generic fallback**: AI extracts case name, citation, court and date; passages split on numbered
+  paragraphs if present, else by blank lines; the pinpoint falls back to "PDF page N". Unknown layout is never
+  an error.
+- **CLJ is confirmed** (5 Dec): he also uses CLJ Law, so CLJ is the next layout after LexisNexis and the
+  court portal. Ask him for 1–2 CLJ exports; until then CLJ files go through the generic fallback.
+- **Mask personal ID numbers on screen.** Public court PDFs often print NRIC and passport numbers. The viewer,
+  file cards and briefs show them as `[IC]` / `[passport]` (the stored PDF is unchanged), so the demo video
+  never shows anyone's ID (competition rule §16.2).
+- **Distractors are useful.** Cases that mention a topic only in passing (e.g. P7, P9 in
+  `docs/demo-sources.md`) stay in the demo library: search must rank real matches above them, and a test
+  checks that.
+- **A third layout** joins §14.1: *court portal judgment* (no headnote, no star pages, usually `[n]` or
+  numbered paragraphs, court header on page 1). The reader must handle it; topic tags for these come from the
+  text (§15.1), since there are no catchwords.
+
 ### Calls Claude made (check while reading)
 - Build split: Claude specs/tests/reviews, ILMUcode writes code (§4.1).
 - Stack: FastAPI + SQLite + vanilla JS, no vector DB (§7.1).

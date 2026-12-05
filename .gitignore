@@ -22,3 +22,7 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+
+# Real case files from the lawyer (LexisNexis/CLJ copyright, confidential) — never commit
+Case Files Genuine/
+private_samples/
