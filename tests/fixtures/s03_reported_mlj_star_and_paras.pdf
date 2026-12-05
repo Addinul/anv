@@ -8,8 +8,8 @@ endobj
 2 0 obj
 <<
 /Type /Pages
-/Count 1
-/Kids [ 4 0 R ]
+/Count 2
+/Kids [ 4 0 R 6 0 R ]
 >>
 endobj
 3 0 obj
@@ -37,7 +37,7 @@ endobj
 endobj
 5 0 obj
 <<
-/Length 1589
+/Length 314
 >>
 stream
 BT
@@ -52,7 +52,7 @@ T*
 T*
 (Printed: 15 January 2023) Tj
 T*
-(Job No: 99414) Tj
+(Job No: 99046) Tj
 T*
 (Search terms: synthetic fixture) Tj
 T*
@@ -62,11 +62,42 @@ T*
 T*
 () Tj
 T*
+ET
+endstream
+endobj
+6 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Courier
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 595 842 ]
+/Parent 2 0 R
+/Contents 7 0 R
+>>
+endobj
+7 0 obj
+<<
+/Length 1314
+>>
+stream
+BT
+/F1 9 Tf
+12 TL
+40 800 Td
+() Tj
+T*
 (High Court, Fictional City) Tj
 T*
 () Tj
 T*
-(Catchwords: Banking ? Guarantees ? Fraud exception) Tj
+(Catchwords: Banking - Guarantees - Fraud exception) Tj
 T*
 () Tj
 T*
@@ -132,19 +163,21 @@ ET
 endstream
 endobj
 xref
-0 6
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000054 00000 n 
-0000000113 00000 n 
-0000000162 00000 n 
-0000000341 00000 n 
+0000000119 00000 n 
+0000000168 00000 n 
+0000000347 00000 n 
+0000000712 00000 n 
+0000000891 00000 n 
 trailer
 <<
-/Size 6
+/Size 8
 /Root 3 0 R
 /Info 1 0 R
 >>
 startxref
-1982
+2257
 %%EOF

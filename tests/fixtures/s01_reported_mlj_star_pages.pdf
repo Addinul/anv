@@ -8,8 +8,8 @@ endobj
 2 0 obj
 <<
 /Type /Pages
-/Count 2
-/Kids [ 4 0 R 6 0 R ]
+/Count 3
+/Kids [ 4 0 R 6 0 R 8 0 R ]
 >>
 endobj
 3 0 obj
@@ -37,7 +37,7 @@ endobj
 endobj
 5 0 obj
 <<
-/Length 1774
+/Length 314
 >>
 stream
 BT
@@ -52,7 +52,7 @@ T*
 T*
 (Printed: 15 January 2023) Tj
 T*
-(Job No: 99707) Tj
+(Job No: 99371) Tj
 T*
 (Search terms: synthetic fixture) Tj
 T*
@@ -62,11 +62,42 @@ T*
 T*
 () Tj
 T*
+ET
+endstream
+endobj
+6 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Courier
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 595 842 ]
+/Parent 2 0 R
+/Contents 7 0 R
+>>
+endobj
+7 0 obj
+<<
+/Length 1925
+>>
+stream
+BT
+/F1 9 Tf
+12 TL
+40 800 Td
+() Tj
+T*
 (High Court, Fictional City) Tj
 T*
 () Tj
 T*
-(Catchwords: Civil Procedure ? Judgments ? Setting aside ? Fraud) Tj
+(Catchwords: Civil Procedure - Judgments - Setting aside - Fraud) Tj
 T*
 () Tj
 T*
@@ -128,37 +159,6 @@ T*
 T*
 (It pointed to a fabricated delivery note allegedly signed by its) Tj
 T*
-() Tj
-T*
-ET
-endstream
-endobj
-6 0 obj
-<<
-/Type /Page
-/Resources <<
-/Font <<
-/F1 <<
-/Type /Font
-/Subtype /Type1
-/BaseFont /Courier
->>
->>
->>
-/MediaBox [ 0.0 0.0 595 842 ]
-/Parent 2 0 R
-/Contents 7 0 R
->>
-endobj
-7 0 obj
-<<
-/Length 907
->>
-stream
-BT
-/F1 9 Tf
-12 TL
-40 800 Td
 (own officer, one number 870916-14-5521, whose signature the) Tj
 T*
 (defendant said was forged.) Tj
@@ -175,6 +175,37 @@ T*
 T*
 (Applying that standard, the delivery note in question was never) Tj
 T*
+() Tj
+T*
+ET
+endstream
+endobj
+8 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Courier
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 595 842 ]
+/Parent 2 0 R
+/Contents 9 0 R
+>>
+endobj
+9 0 obj
+<<
+/Length 481
+>>
+stream
+BT
+/F1 9 Tf
+12 TL
+40 800 Td
 (authenticated. The officer whose signature appears on it denied) Tj
 T*
 (making it, and the internal register contained no entry for the) Tj
@@ -201,21 +232,23 @@ ET
 endstream
 endobj
 xref
-0 8
+0 10
 0000000000 65535 f 
 0000000015 00000 n 
 0000000054 00000 n 
-0000000119 00000 n 
-0000000168 00000 n 
-0000000347 00000 n 
-0000002173 00000 n 
-0000002352 00000 n 
+0000000125 00000 n 
+0000000174 00000 n 
+0000000353 00000 n 
+0000000718 00000 n 
+0000000897 00000 n 
+0000002874 00000 n 
+0000003053 00000 n 
 trailer
 <<
-/Size 8
+/Size 10
 /Root 3 0 R
 /Info 1 0 R
 >>
 startxref
-3310
+3585
 %%EOF

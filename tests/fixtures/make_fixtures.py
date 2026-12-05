@@ -89,10 +89,20 @@ def _lexis_cover(case_name: str, citation: str) -> list[str]:
         "Search terms: synthetic fixture",
         "",
         f"{case_name} {citation}",
+    COVER_BREAK,
     ]
 
 
+COVER_BREAK = "---COVER-BREAK---"
+
+
 def _pages_from_lines(lines: list[str], per_page: int = 42) -> list[list[str]]:
+    """Split lines into pages; a COVER_BREAK line ends page 1 (cover only)."""
+    if COVER_BREAK in lines:
+        idx = lines.index(COVER_BREAK)
+        cover, rest = lines[:idx], lines[idx + 1:]
+        return [cover] + [rest[i:i + per_page]
+                          for i in range(0, len(rest), per_page)]
     return [lines[i:i + per_page]
             for i in range(0, len(lines), per_page)] or [[]]
 
@@ -105,7 +115,7 @@ def build_s01() -> list[str]:
         "",
         "High Court, Fictional City",
         "",
-        "Catchwords: Civil Procedure — Judgments — Setting aside — Fraud",
+        "Catchwords: Civil Procedure - Judgments - Setting aside - Fraud",
         "",
         "CASE SUMMARY",
         "(1) A judgment may be set aside where it was obtained by fraud.",
@@ -205,7 +215,7 @@ def build_s03() -> list[str]:
         "",
         "High Court, Fictional City",
         "",
-        "Catchwords: Banking — Guarantees — Fraud exception",
+        "Catchwords: Banking - Guarantees - Fraud exception",
         "",
         "CASE SUMMARY",
         "(1) A surety may resist a guarantee claim where the bank's",
