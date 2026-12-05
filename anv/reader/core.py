@@ -389,29 +389,34 @@ def _split_passages(pages: list[str], reading: Reading) -> list[Passage]:
             sentences = re.split(r"(?<=[.;:])\s+(?=[A-Z0-9])", p.text)
             chunk: list[str] = []
             chunk_len = 0
+
+            def emit(text: str) -> None:
+                # every piece keeps its paragraph's para_no and star page
+                # (R11): 'at [17]' pinpoints and Show-me survive splits
+                out.append(Passage(
+                    text=text, section=p.section, para_no=p.para_no,
+                    report_page=p.report_page, pdf_page=p.pdf_page))
+
             for s in sentences:
                 chunk.append(s)
                 chunk_len += len(s)
                 if chunk_len >= chunk_target:
-                    out.append(Passage(
-                        text=" ".join(chunk), section=p.section,
-                        para_no=None, report_page=p.report_page,
-                        pdf_page=p.pdf_page))
+                    emit(" ".join(chunk))
                     chunk = []
                     chunk_len = 0
             if chunk:
                 rest = " ".join(chunk)
                 if out and out[-1].report_page == p.report_page and \
+                        out[-1].section == p.section and \
                         len(rest) < (60 if not has_numbered else 120):
                     out[-1] = Passage(
                         text=out[-1].text + " " + rest,
-                        section=out[-1].section, para_no=None,
+                        section=out[-1].section,
+                        para_no=out[-1].para_no,
                         report_page=out[-1].report_page,
                         pdf_page=out[-1].pdf_page)
                 else:
-                    out.append(Passage(
-                        text=rest, section=p.section, para_no=None,
-                        report_page=p.report_page, pdf_page=p.pdf_page))
+                    emit(rest)
         else:
             out.append(p)
     return out
