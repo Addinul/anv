@@ -50,7 +50,7 @@ Every ILMUcode session in this repo reads this first. The approved design is
   because that's what he sent — nothing in code, prompts, tags or UI may be topic-specific. The
   research brief's columns are "Supports your position" / "Against your position" (labels adapt
   to the question; he can flip his side). Topics come from data, never from code.
-- **Hosting (§16.8):** Azure App Service, Linux, Python 3.12, Southeast Asia, B1 with Always On.
+- **Hosting (§16.8):** Azure App Service, Linux, Python 3.12, Malaysia West, B1 with Always On.
   Data under `/home/data`; **one worker, SQLite `journal_mode=DELETE` (no WAL) with a busy
   timeout**; secrets in App Service Application settings, never the repo; deploys from GitHub
   `main`. Fallback: Render Starter + 1 GB disk, Singapore.

@@ -776,8 +776,10 @@ only the first topic we verify with, because that's what he sent. So:
 - The golden set starts with bail (§14.5) and must grow to at least two other topics as he sends more cases;
   a test fails if any prompt or template contains topic-specific wording.
 
-**16.8 Hosting (decided 5 Dec).** Primary: **Azure App Service for Students** (Linux, Python 3.12, region
-Southeast Asia, **B1** plan paid from the student credit, Always On enabled). Fallback if the lecturer funds
+**16.8 Hosting (decided 5 Dec).** Primary: **Azure App Service for Students** (Linux, Python 3.12, **B1**
+plan paid from the student credit, Always On enabled). The app `anv-app` (plan `plan-anv`) was created in
+**Malaysia West**, so the app, its data and ILMU's inference are all in Malaysia: the Runs on ILMU panel (§8.8)
+may say "App and AI processing hosted in Malaysia", and `ANV_HOST_REGION` is `Malaysia West`. Fallback if the lecturer funds
 it: Render Starter + 1 GB disk, Singapore.
 - Data lives under `/home/data` (App Service's persistent storage). `/home` is a network share, so SQLite must
   run with **one worker process**, `journal_mode=DELETE` (no WAL), and a busy timeout; if that proves unreliable,
