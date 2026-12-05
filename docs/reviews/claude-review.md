@@ -9,11 +9,15 @@ verifying the fix.
 Severity: **BLOCKER** = fix before any new feature work; **MAJOR** = fix before the phase is called
 done; **MINOR** = fix when convenient.
 
-Last reviewed commit: `1e08f8c` (Phase 2a–2c)
+Last reviewed commit: `5f80b26` (Phase 2d + Phase 3a; Phase 3a reviewed next tick)
 
 ## Tick log
 - 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
   Real-IC leak found (R2). Reader/golden scripts not committed yet, so no real-file run this tick.
+- 01:55 — 4 new commits (2d, R2 fix, Phase 2 log, 3a); 167/167 green on HEAD; no nudge (working).
+  Ran `scripts/reader_report.py` on both real folders: LexisNexis set mostly right (all 11 citations,
+  courts and decision dates correct; export date never used); court-portal set weak → R4–R8.
+  **Phase 2 is not done yet** — BUILD_LOG says "verified on real folders", but R4–R6 are MAJOR.
 
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
@@ -21,28 +25,59 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
-- **R3 — MINOR — OPEN.** Two deploy failures overnight (both already recovered — later deploys are green):
-  (a) 17:03Z: Azure `Conflict (409)` — two pushes 18 s apart started overlapping OneDeploys. Done when
-  `.github/workflows/deploy.yml` has `concurrency: { group: deploy-azure, cancel-in-progress: false }` so
-  deploys queue instead of colliding. (b) 17:15Z: `f819a8a` was pushed with a failing test
-  (`test_no_topic_wording`: "bail", "criminal" in `anv/reader/pipeline.py`); CI stopped the deploy and
-  `1e08f8c` fixed it. Reminder: run the **full** suite before every push, not only the area's tests.
+Fix order: R1, R4, R5, R6 (MAJOR) before more Phase 3/4 features, then R7, R8.
 
-- **R2 — BLOCKER — OPEN.** The NRIC used as the strict/spaced masking example (the one at the lines listed
-  below) is a **real person's** number — it is printed in public judgment P20. Don't repeat it anywhere,
-  including commit messages. It came from Claude's own spec example (now removed from §18 — Claude's mistake) and was
-  copied into: `AGENTS.md:38`, `anv/reader/core.py:89-90`, `tests/area_a/test_reader_core.py:190,193`,
-  `tests/base/test_fixtures.py:119,121`, `tests/fixtures/make_fixtures.py:334` and the generated
-  `tests/fixtures/s06_court_portal_footer.pdf`. Done when: every occurrence is replaced with a fictional
-  number such as `991231-99-0001` / `991231 – 99 – 0001` (state code 99 doesn't exist), s06 is regenerated,
-  tests still green, and `git grep` for that number (strict or spaced) returns nothing. (The other two IC-like numbers in the fixtures,
-  811225-… and 870916-…, were checked against all 41 real PDFs and are fictional — fine.) Do not rewrite git
-  history; the user decides that.
+- **R4 — MAJOR — OPEN. Case name and court are wrong on most court-portal files.** In the reader report on
+  "Case Files Public" (22 text-layer files), the case name is a sentence fragment or a cited case in ~15
+  (P1, P3, P4, P5, P6, P7, P9, P11, P12, P14, P16, P17, P18, P20, P21–P26 — e.g. P21–P23 all come out as a
+  case they cite; P25 "PENDAKWA RAYA v S"), and court is "-" in ~18. In "Case Files Genuine",
+  *Kompleks Perkayuan* gets a sentence as its name and *Malayan United Finance* gets a cited case's name.
+  For P18 the stored case name even includes the party's IC number. File cards, search results and the demo
+  will show these. Done when: (a) portal header parsing reads the parties between `ANTARA`/`BETWEEN` and
+  `LAWAN`/`AND` (multi-party, "& Ors"), court from the header's first lines (`DALAM MAHKAMAH …`,
+  `IN THE HIGH COURT …`, `MAHKAMAH RAYUAN`, `FEDERAL COURT`); LexisNexis name from the title block, never
+  from "Cases referred to"; (b) when the rules give a low-confidence name (no " v "/" lwn ", > 120 chars,
+  lowercase sentence words, matches a cited case), the §18 AI fallback (ilmu-mini, IDs masked, via the
+  wrapper) extracts case name, court and date, and its answer must appear in the document text; (c) ID
+  numbers are stripped from stored case names; (d) a test on a fixture per layout; (e) the reader report
+  shows a correct name and court for ≥ 20 of the 22 public text files and all 11 genuine files.
 
-- **R1 — MAJOR — OPEN.** The local `.env` now holds a working `ILMU_API_KEY` (checked: `GET /v1/models`
-  returns 200), but nothing loads it: `anv/config.py` says ".env is loaded by the runner", and no runner does.
-  So `scripts/reader_report.py`, `scripts/golden_set.py` and local `uvicorn` runs would see no key and fall
-  back or fail. Done when: a small loader (python-dotenv pinned in requirements, or a 10-line parser) runs at
-  startup for local scripts and the app, **never overrides variables already set** (Azure app settings win),
-  never prints the key, and is skipped in tests (tests keep the fake client). Use it for the real-file
-  reader and golden-set runs.
+- **R5 — MAJOR — OPEN. Paragraphs are too coarse for pinpoints.** `[n]` paragraphs are not detected in
+  reported MLJ files that have them: Ng Chia Wei (paragraphs only) → 5 passages, 0 numbered; Jamboi and
+  Kompleks Perkayuan (star pages *and* paragraphs) → 0 numbered. Star-page-only judgments are split into
+  ~12 passages for a whole judgment (Soo Shiok Liong, Bandar Builder, Raja Zainal Abidin), so "Show me" and
+  verified quotes can't land on the right spot. Portal files P12, P14, P17, P18, P24, P4 collapse to 1–5
+  passages (numbered `1.` style and/or footer splicing). Done when: `[n]` with or without a following space
+  is found in all MLJ variants; star-page judgments split at paragraph breaks (blank line / indented first
+  line) into roughly 40–150 passages, each tagged with its star page; portal `1.`/`[1]` styles split; every
+  text-layer file in both folders has ≥ 10 passages; a fixture test for each case.
+
+- **R6 — MAJOR — OPEN. Catchword tags are cut at line wraps.** Tags come out as line fragments, e.g. one
+  tag "Civil Procedure - Res judicata - Cause of action estoppel - Two similar causes of action between
+  similar" and the next "parties in two different proceedings - …". Done when: wrapped catchword lines are
+  joined first; each catchword is split on ` - ` / ` – ` / ` — ` into a topic path (level 1 "Civil
+  Procedure", level 2 "Res judicata", level 3 "Cause of action estoppel") stored as parent/child topic
+  tags; long descriptive tails (the "Whether …" questions) are not tags; test with the s01/s03 fixtures.
+
+- **R7 — MINOR — OPEN.** Citations list the document itself first (e.g. each genuine file's own name
+  appears as its first "citation", with treatment None). Exclude citations that match the document's own
+  citation or case name. Court strings lose the closing bracket ("SUPREME COURT (KUALA LUMPUR"). Bandar
+  Builder's case name includes its citation.
+
+- **R8 — MINOR — OPEN.** P8 (Goh Leong Yong) decision date not found; the five scanned files return 0–1
+  passage — fine (OCR is an extra), but they should get status `needs_ocr` and a clear message in the
+  Inbox, not look processed.
+
+- **R1 — MAJOR — OPEN (still).** Nothing loads `.env` yet (no loader in `anv/`, `scripts/`,
+  requirements). Without it `scripts/golden_set.py` and local runs have no ILMU key. Done when: a small
+  loader (python-dotenv pinned, or a 10-line parser) runs for local scripts and the app, **never overrides
+  variables already set** (Azure app settings win), never prints the key, and is skipped in tests. Run the
+  golden set with it.
+
+## Done
+
+- **R2 — BLOCKER — DONE (`2f39aae`).** The real NRIC from the masking examples is gone from HEAD
+  (`git grep` finds nothing); fixtures use a fictional number. It remains in older commits — the user
+  decides whether to rewrite history.
+- **R3 — MINOR — DONE.** `deploy.yml` has `concurrency: group: deploy-azure`. Keep running the full suite
+  before every push.
