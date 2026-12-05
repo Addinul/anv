@@ -19,6 +19,39 @@ Every ILMUcode session in this repo reads this first. The approved design is
 
 ## Working rules
 
+- **Solo build first (§17, 5 Dec night update):** until Wave 1 works end to end, seat 1 (Addin)
+  builds every area alone — A → B → D in phases, one ILMUcode session per phase, Claude reviews
+  between phases. Teammates collect public judgments (`docs/demo-sources.md`). Work goes straight
+  to `main` in small commits with tests; no PRs or branch protection yet.
+- **DATA RULES (never break):**
+  - `Case Files Genuine/` (the lawyer's 11 LexisNexis PDFs), `Case Files Public/` (verified public
+    judgments, some with IC numbers) and `private_samples/` are git-ignored. **Never commit them,
+    copy them into `tests/`, or paste their text anywhere in the repo.**
+  - Committed fixtures are **synthetic only** (§18 set S): first line "FICTIONAL TEST DOCUMENT",
+    citations in the form `[2099] ANV-TEST n`, fictional parties and courts — copying the real
+    *layouts*, never the real *text*.
+  - Tests that read the real folders do so via the env var `ANV_SAMPLES_DIR` and are skipped when
+    it is unset.
+- **ID masking (§18):** public court PDFs often print NRIC/passport numbers. The viewer, file
+  cards and briefs show them as `[IC]` / `[passport]` (stored PDFs unchanged), so the demo video
+  never shows anyone's ID (competition rule §16.2). Masking must catch **loose formats**: NRIC as
+  `740602-08-5027` *and* `740602 – 08 – 5027` (spaces, en dashes); passport numbers near
+  "passport" / "pasport" / "paspot".
+- **Reader layouts (§14.1 + §18)** — layout-aware, never layout-dependent; unknown layout is
+  never an error (generic fallback: AI extracts the fields, split on numbered paragraphs, else
+  blank lines, pinpoint falls back to "PDF page N"):
+  1. **LexisNexis MLJ (reported):** cover sheet (skip, never index), headnote with catchwords,
+     Held, BM summary, Cases referred to; `[*NNN]` star pages; some have `[n]` paragraphs too.
+  2. **LexisNexis MLJU (unreported):** header, `[n]` paragraphs at line start, **often no space
+     after `]`** ("[1]Pemohon…").
+  3. **Court-portal judgment:** no headnote, no star pages, `[n]` or numbered paragraphs, court
+     header on page 1; every page carries an e-filing footer
+     (`DD/MM/YYYY HH:MM:SS <case no.> Kand. <n> S/N <serial> **Note : Serial number...`) often
+     spliced mid-sentence — strip before splitting/quoting. Topic tags from text (no catchwords).
+  4. **Generic fallback:** anything else; CLJ files go here until he sends CLJ exports.
+  - Page 1 dates are **never the decision date**: the LexisNexis export date and the e-filing
+    timestamp are both excluded; the decision date is at the end ("Dated …" / "Bertarikh …") or in
+    the header.
 - **Small commits** — one logical change at a time, with a clear message. Commit history is checked
   by the judges (build week 1–8 Dec 2026; substantial code written in build week only).
 - **Never commit secrets** — API keys, webhook URLs, passwords, tokens. Secrets live in `.env`
