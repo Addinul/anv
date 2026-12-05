@@ -14,6 +14,7 @@ responses (spec §7.1).
 
 from __future__ import annotations
 
+import datetime
 import os
 from dataclasses import dataclass
 from typing import Any
@@ -182,31 +183,41 @@ class IlmuWrapper:
         return "plan" if model in PLAN_MODELS else "payg"
 
     def _check_cap(self, model: str) -> None:
-        """Review fix 4: enforce the daily RM cap before a PAYG call.
+        """Review fix 4 + probe fix 2/7: enforce the daily RM cap before every
+        PAYG call, on the Asia/Kuala_Lumpur day boundary.
 
-        Sums today's successful PAYG est_rm for this workspace and raises
-        AIUnavailable('cap') if the next call would cross the limit.
-        Plan-billed models are never capped.
+        Sums successful PAYG est_rm for this workspace since midnight MYT
+        and raises AIUnavailable('cap') at the limit. Plan-billed models are
+        never capped.
         """
         if model in PLAN_MODELS:
             return
-        import datetime
         from anv import config
-        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        from zoneinfo import ZoneInfo
+
+        myt = ZoneInfo("Asia/Kuala_Lumpur")
+        today = datetime.datetime.now(myt).strftime("%Y-%m-%d")
+        # ai_calls.at is UTC ISO-8601; midnight MYT is 16:00 UTC of the
+        # previous day (MYT is UTC+8, no DST).
+        boundary_utc = (
+            datetime.datetime.strptime(today, "%Y-%m-%d")
+            .replace(hour=16, tzinfo=datetime.timezone.utc)
+            - datetime.timedelta(days=1)
+        ).strftime("%Y-%m-%dT%H:%M:%S")
         cap = (config.demo_daily_cap_rm() if self.workspace_id == "demo"
                else config.real_daily_cap_rm())
         with self.store.connect() as db:
             spent = db.execute(
                 "SELECT COALESCE(SUM(est_rm), 0) FROM ai_calls"
                 " WHERE workspace_id = ? AND billing = 'payg' AND ok = 1"
-                " AND substr(at, 1, 10) = ?",
-                (self.workspace_id, today),
+                " AND at >= ?",
+                (self.workspace_id, boundary_utc),
             ).fetchone()[0]
         if spent >= cap:
             raise AIUnavailable(
                 "cap",
-                f"workspace {self.workspace_id} spent RM{spent:.2f} today,"
-                f" cap RM{cap:.2f}",
+                f"workspace {self.workspace_id} spent RM{spent:.2f} since"
+                f" midnight MYT, cap RM{cap:.2f}",
             )
 
     @staticmethod
@@ -261,6 +272,7 @@ class IlmuWrapper:
     def embed(self, feature: str, model: str, *, inputs) -> Any:
         import time
         self._guard_no_open_write()
+        self._check_cap(model)
         started = time.perf_counter()
         ok = True
         response = None
@@ -301,6 +313,7 @@ class IlmuWrapper:
         import httpx
 
         self._guard_no_open_write()
+        self._check_cap(model)
         url = f"{self.base_url}/rerank"
         payload = {"model": model, "query": query, "documents": documents,
                    "top_n": top_n}
@@ -342,6 +355,7 @@ class IlmuWrapper:
     def transcribe(self, feature: str, model: str, *, audio_path, audio_seconds=0.0) -> Any:
         import time
         self._guard_no_open_write()
+        self._check_cap(model)
         started = time.perf_counter()
         ok = True
         response = None
@@ -368,6 +382,7 @@ class IlmuWrapper:
     def speak(self, feature: str, model: str, *, text, **params) -> Any:
         import time
         self._guard_no_open_write()
+        self._check_cap(model)
         started = time.perf_counter()
         ok = True
         response = None

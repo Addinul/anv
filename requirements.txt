@@ -7,3 +7,4 @@ openai==3.65.0
 RapidFuzz==3.14.7
 numpy==2.5.5
 python-multipart==0.0.34
+tzdata==2025.2  # zoneinfo database (Windows lacks a system one)

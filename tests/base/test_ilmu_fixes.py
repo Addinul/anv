@@ -103,19 +103,68 @@ def test_make_client_no_capture_default_header():
     assert client.default_headers.get("X-ILMU-No-Capture") == "true"
 
 
-# -- fix 4: daily RM caps before PAYG calls ------------------------------------
+# -- fix 4 + probe 2/7: daily RM caps on every method, MYT day boundary ----
 
 
-def _spend(store, workspace_id, rm):
+def _spend(store, workspace_id, rm, at=None):
     with store.connect() as db:
         store.log_ai_call(db, workspace_id, "reader", "ilmu-mini-v3.3", "payg",
                           est_rm=rm, ok=True)
+        if at is not None:
+            db.execute("UPDATE ai_calls SET at = ? WHERE id ="
+                       " (SELECT MAX(id) FROM ai_calls)", (at,))
 
 
 def test_payg_cap_blocks_call(store, fake_client, monkeypatch):
     monkeypatch.setenv("ANV_DEMO_DAILY_CAP_RM", "1.0")
     _spend(store, "demo", 1.0)   # demo workspace already at cap
     wrapper = IlmuWrapper(fake_client, store, "demo")
+    with pytest.raises(AIUnavailable) as exc:
+        wrapper.chat("reader", "ilmu-mini-v3.3", messages=[])
+    assert exc.value.reason == "cap"
+
+
+def test_cap_blocks_every_method(store, fake_client, monkeypatch, tmp_path):
+    """Probe fix 2: embed, rerank, transcribe and speak are capped too."""
+    monkeypatch.setenv("ANV_REAL_DAILY_CAP_RM", "0.0")
+    wrapper = IlmuWrapper(fake_client, store, "real")
+    audio = tmp_path / "n.webm"
+    audio.write_bytes(b"...")
+    for attempt in (
+        lambda: wrapper.embed("index", "ilmu-embedding-v1", inputs=["x"]),
+        lambda: wrapper.rerank("search", "bge-reranker", query="q",
+                               documents=["d"]),
+        lambda: wrapper.transcribe("voice", "ilmu-asr-v4.2",
+                                   audio_path=audio, audio_seconds=1.0),
+        lambda: wrapper.speak("digest", "ilmu-tts-v2.1", text="x"),
+    ):
+        with pytest.raises(AIUnavailable) as exc:
+            attempt()
+        assert exc.value.reason == "cap"
+
+
+def test_cap_day_boundary_is_midnight_myt(store, fake_client, monkeypatch):
+    """Probe fix 7: spend from before midnight MYT (16:00 UTC yesterday)
+    doesn't count against today's cap."""
+    monkeypatch.setenv("ANV_REAL_DAILY_CAP_RM", "1.0")
+    from zoneinfo import ZoneInfo
+    import datetime as dt
+
+    myt = ZoneInfo("Asia/Kuala_Lumpur")
+    now_my = dt.datetime.now(myt)
+    # 09:00 MYT today in UTC terms = 01:00 UTC today
+    today_utc = now_my.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    yesterday_utc = (
+        now_my - dt.timedelta(days=1)
+    ).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+
+    _spend(store, "real", 5.0, at=yesterday_utc)   # yesterday: doesn't count
+    _spend(store, "real", 0.5, at=today_utc)       # today: counts
+
+    wrapper = IlmuWrapper(fake_client, store, "real")
+    wrapper.chat("reader", "ilmu-mini-v3.3", messages=[])   # 0.5 < 1.0: allowed
+
+    _spend(store, "real", 0.6, at=today_utc)       # today total 1.1 ≥ 1.0
     with pytest.raises(AIUnavailable) as exc:
         wrapper.chat("reader", "ilmu-mini-v3.3", messages=[])
     assert exc.value.reason == "cap"
@@ -138,6 +187,8 @@ def test_plan_models_never_capped(store, fake_client, monkeypatch):
     # plan-billed: cap is 0 but the call goes through
     wrapper.chat("quick-question", "ilmu-glm-5.3-flash", messages=[])
     wrapper.chat("brief", "ilmu-glm-5.3", messages=[])
+
+
 
 
 def test_sdk_402_429_mapped(store, fake_client):
