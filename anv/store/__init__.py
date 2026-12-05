@@ -88,6 +88,23 @@ CREATE VIRTUAL TABLE IF NOT EXISTS paragraphs_fts USING fts5(
     text, content='paragraphs', content_rowid='id', tokenize='unicode61'
 );
 
+-- Keep paragraphs_fts in sync with paragraphs (review fix 7). External
+-- content table + insert/update/delete triggers; FTS5's 'delete' command
+-- requires the content option to verify the old text.
+CREATE TRIGGER IF NOT EXISTS paragraphs_ai AFTER INSERT ON paragraphs BEGIN
+    INSERT INTO paragraphs_fts(rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER IF NOT EXISTS paragraphs_ad AFTER DELETE ON paragraphs BEGIN
+    INSERT INTO paragraphs_fts(paragraphs_fts, rowid, text)
+        VALUES ('delete', old.id, old.text);
+END;
+CREATE TRIGGER IF NOT EXISTS paragraphs_au AFTER UPDATE OF text ON paragraphs
+BEGIN
+    INSERT INTO paragraphs_fts(paragraphs_fts, rowid, text)
+        VALUES ('delete', old.id, old.text);
+    INSERT INTO paragraphs_fts(rowid, text) VALUES (new.id, new.text);
+END;
+
 CREATE TABLE IF NOT EXISTS embeddings (
     paragraph_id INTEGER PRIMARY KEY REFERENCES paragraphs(id),
     vector BLOB            -- float32, cosine similarity in numpy (§7.1)
@@ -100,7 +117,11 @@ CREATE TABLE IF NOT EXISTS tags (
     name TEXT NOT NULL,
     parent_id INTEGER REFERENCES tags(id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_tags ON tags(workspace_id, facet, name, parent_id);
+-- Unique per (workspace, facet, name) with NULL parent treated as a distinct
+-- root (review fix 6). NULLs never compare equal in unique indexes, so a
+-- functional index on COALESCE(parent_id, 0) is required.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tags_ws_facet_name_parent
+    ON tags(workspace_id, facet, name, COALESCE(parent_id, 0));
 
 CREATE TABLE IF NOT EXISTS document_tags (
     document_id INTEGER NOT NULL REFERENCES documents(id),
