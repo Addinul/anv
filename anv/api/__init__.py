@@ -55,11 +55,18 @@ def create_app(store: Store) -> FastAPI:
         return await call_next(request)
 
     @app.post("/api/real/login")
-    def login(body: dict, response: Response):
+    def login(body: dict, request: Request, response: Response):
+        ip = request.client.host if request.client else "unknown"
+        if sessions.is_locked_out(ip):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many attempts. Try again in 15 minutes."})
         if not auth.verify_password(body.get("password", ""),
                                     os.environ["OWNER_PASSWORD_HASH"]):
+            sessions.record_failure(ip)
             return JSONResponse(status_code=401,
                                 content={"detail": "wrong password"})
+        sessions.record_success(ip)
         token = sessions.create()
         response.set_cookie(
             auth.COOKIE_NAME, token,

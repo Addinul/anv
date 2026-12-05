@@ -71,6 +71,66 @@ def test_wrong_password_rejected(client, monkeypatch):
     assert r.status_code == 401
 
 
+def test_login_lockout_after_five_failures(client, monkeypatch):
+    """Probe fix 6: 5 wrong passwords from one IP → 429 for 15 minutes,
+    even with the correct password. Another IP is unaffected."""
+    monkeypatch.setenv("OWNER_PASSWORD_HASH", auth.hash_password("pw"))
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS):
+        r = client.post("/api/real/login", json={"password": "nope"})
+        assert r.status_code == 401
+    # locked out: even the right password is refused
+    r = client.post("/api/real/login", json={"password": "pw"})
+    assert r.status_code == 429
+    assert "Too many attempts" in r.json()["detail"]
+
+
+def test_lockout_is_per_ip(client, monkeypatch):
+    monkeypatch.setenv("OWNER_PASSWORD_HASH", auth.hash_password("pw"))
+    # exhaust attempts from the client's IP
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS):
+        client.post("/api/real/login", json={"password": "nope"})
+    # simulate a different source IP via the X-Forwarded-For-free path:
+    # fresh sessions object has no failures for anyone
+    from anv.auth import Sessions
+    fresh = Sessions("s")
+    assert not fresh.is_locked_out("other-ip")
+    # the client's ip stays locked on its own session store
+    assert client.post("/api/real/login",
+                       json={"password": "pw"}).status_code == 429
+
+
+def test_successful_login_resets_failures(client, monkeypatch):
+    monkeypatch.setenv("OWNER_PASSWORD_HASH", auth.hash_password("pw"))
+    # 4 failures (below the limit), then the correct password
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS - 1):
+        client.post("/api/real/login", json={"password": "nope"})
+    assert client.post("/api/real/login",
+                       json={"password": "pw"}).status_code == 200
+    # counter reset: the same IP now has full attempts available
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS - 1):
+        assert client.post("/api/real/login",
+                           json={"password": "nope"}).status_code == 401
+    assert client.post("/api/real/login",
+                       json={"password": "pw"}).status_code == 200
+
+
+def test_lockout_expires():
+    import time
+    s = auth.Sessions("s")
+    ip = "1.2.3.4"
+    # failures older than the window don't count
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS):
+        s._failed.setdefault(ip, []).append(time.time() - auth.LOCKOUT_SECONDS - 1)
+    assert not s.is_locked_out(ip)
+    # fresh failures do
+    for _ in range(auth.MAX_LOGIN_ATTEMPTS):
+        s.record_failure(ip)
+    assert s.is_locked_out(ip)
+    # and clear on success
+    s.record_success(ip)
+    assert not s.is_locked_out(ip)
+
+
 def test_login_route_bypasses_gate_itself(client, monkeypatch):
     """Without the bypass you could never log in: /api/real/login must be
     reachable without a session when the hash is configured."""

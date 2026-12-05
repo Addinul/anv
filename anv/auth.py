@@ -21,6 +21,10 @@ import secrets
 COOKIE_NAME = "anv_session"
 SESSION_TTL_SECONDS = 14 * 24 * 3600
 
+# Login lockout (probe fix 6): 5 wrong passwords per IP, then 15 minutes.
+MAX_LOGIN_ATTEMPTS = 5
+LOCKOUT_SECONDS = 15 * 60
+
 _DISABLED_MSG = {
     "detail": "The real workspace is not configured on this deployment. "
               "Use the demo workspace."
@@ -57,6 +61,7 @@ class Sessions:
     def __init__(self, secret: str):
         self._secret = secret
         self._sessions: dict[str, float] = {}  # token -> expires (unix)
+        self._failed: dict[str, list[float]] = {}  # ip -> wrong-attempt times
 
     def create(self, ttl: int = SESSION_TTL_SECONDS) -> str:
         token = secrets.token_urlsafe(32)
@@ -76,6 +81,26 @@ class Sessions:
     def drop(self, token: str | None) -> None:
         if token in self._sessions:
             del self._sessions[token]
+
+    # -- login lockout (probe fix 6) ----------------------------------------
+
+    def is_locked_out(self, ip: str) -> bool:
+        """True while the IP has MAX_LOGIN_ATTEMPTS failures inside the
+        lockout window (or any failures at all once locked)."""
+        import time
+        now = time.time()
+        attempts = [t for t in self._failed.get(ip, []) if now - t < LOCKOUT_SECONDS]
+        self._failed[ip] = attempts
+        if len(attempts) >= MAX_LOGIN_ATTEMPTS:
+            return True
+        return False
+
+    def record_failure(self, ip: str) -> None:
+        import time
+        self._failed.setdefault(ip, []).append(time.time())
+
+    def record_success(self, ip: str) -> None:
+        self._failed.pop(ip, None)
 
 
 def owner_hash_configured() -> bool:
