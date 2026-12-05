@@ -28,12 +28,30 @@ the video.
 | P16 | Chan Ah Moi v Pendakwa Raya | High Court, Johor Bahru | JA-44-15-02/2026 | 13 Mar 2026 | Grounds | 16 | yes | s 388 CPC v s 41B Dangerous Drugs Act (40) | no | Demo: bail |
 | P17 | Jun Julina binti Zainudin v Pendakwa Raya | High Court, Temerloh | CB-44-2-03/2026 | 18 Aug 2026 | Grounds | 22 | yes | Bailability where enhanced punishment applies, DDA (37) | **yes** | Demo: bail |
 | P18 | Leang Win Son v Pendakwa Raya | High Court, Johor Bahru | JA-43-37-10/2025 | 15 Oct 2025 | Grounds | 18 | yes | Revision of bail; fresh evidence (37); cites *Zulkifflee* (also cited by all 3 of his bail files) | **yes** | Demo: bail |
+| P19 | Awi Lam Din & En Khan Cin v Public Prosecutor | High Court, Shah Alam | BA-44-275-10/2022 | 21 Dec 2022 | Grounds | 9 | yes | Bail for Myanmar nationals with pending UNHCR asylum claims, Immigration Act s 6(1)(c) (10) | no (UNHCR letters, no numbers) | Demo: bail |
+| P20 | Murugan a/l P. Subramaniam v Public Prosecutor | High Court, Taiping | AB-43-11-09/2020 & AB-44-5-03/2021 | 26 Oct 2022 | Judgment | 13 | yes | Bailability where enhanced punishment applies, DDA s 39C (48) — same issue as P17 | **yes** (IC printed with spaced dashes `NNNNNN – NN – NNNN`) | Demo: bail; masking test |
+| P21 | Pendakwa Raya v Duvendran a/l Murugan | Magistrate's Court, Klang | BL-83D-662-03/2023 | 17 Dec 2025 | Grounds (BM) | 17 | yes | Drug possession, DDA s 12(2) | no | Demo: other areas (§16.7); distractor |
+| P22 | Pendakwa Raya v Mohd Amran bin Rosli | Magistrate's Court, Klang | BL-86-174-10/2024 | 10 Dec 2025 | Grounds (BM) | 21 | yes | Reckless driving causing death, Road Transport Act s 41(1) | **yes** | Demo: other areas; distractor |
+| P23 | Pendakwa Raya v Kho In Eng | Magistrate's Court, Klang | BL-86-68-04/2024 | 17 Nov 2025 | Grounds (BM) | 16 | yes | Dangerous driving causing death, s 41(1); acquitted without defence called. Says "wang jaminan dikembalikan" (bail money returned) — **a BM bail-word distractor** | **yes** | Demo: other areas; distractor |
+| P24 | Muhd Junaidi bin Kamarudin v Pendakwa Raya | High Court, Temerloh | CB-42S-3-05/2025 | 20 Jan 2026 | Grounds (BM) | 16 | yes | Appeal against conviction and sentence, Penal Code s 377C; constitutionality (Arts 8, 11) | **yes** | Demo: other areas |
+| P25 | Pendakwa Raya v Low Chin Long | High Court, Melaka | MA-45A-16-07/2019 | 1 Dec 2026 | Grounds (BM) | 31 | yes | Drug trafficking, DDA s 39B(1)(a), 172.32 g methamphetamine | **yes** | Demo: other areas |
+| P26 | Pendakwa Raya v Copperfield Investment Holdings Ltd & Ors | High Court, Kuala Lumpur | WA-44-110-06/2025 & WA-44-111-06/2025 | 28 Sep 2026 | Grounds (BM) | 7 | yes | Expiry of an MACC property prohibition order (12 months) despite an interim stay | no (company numbers only) | Demo: other areas. Says "batal" (set aside) but is **not** a striking-out case |
 | S1 | Krishnamoorthy a/l Tannimalay v Pendakwa Raya | High Court (Selangor, from case no.) | BA-44-102-07/2026 | 7 Oct 2026 | Grounds | 28 | **no (scanned)** | Bail pending trial under SOSMA (per portal catchwords) | ? | OCR extra only |
 | S2 | Thanachelvan a/l Perumal v Pendakwa Raya | High Court (Selangor, from case no.) | BA-44-116-07/2026 | 7 Sep 2026 | Grounds | 19 | **no (scanned)** | s 388 discretion v SOSMA (per portal catchwords) | ? | OCR extra only |
 | S3 | Zhou Ting v Pendakwa Raya | High Court, Kuala Lumpur | WA-43-26-05/2026 | 14 May 2026 | Grounds | 18 | **no (scanned)** | Bail set at RM3,000 with two sureties (per portal catchwords) | ? | OCR extra only; the best quantum case if OCR lands |
+| S4 | (parties not readable without OCR) | High Court (Kelantan, from case no.) | KB-42(Ors)-2-11/2020 | 2022 (e-filing stamp 19 Apr 2022) | Grounds | 12 | **no (scanned)** | Jurisdiction to grant bail for a SOSMA offence (per file name) | ? | OCR extra only |
 
 P11–P18 and S1–S3 were found by Claude on the e-judgment portal on 5 Dec 2026 (search "bail", pages 1–3) and
-checked the same way. Files are saved, git-ignored, in `Case Files Public/<topic>/`.
+checked the same way. P19–P26 and S4 were found by team members 2 and 3 on 6 Dec 2026 and checked by
+Claude the same way (their own numbers P4–P6 clashed with existing rows, so they were renumbered). Files are
+saved, git-ignored, in `Case Files Public/<topic>/` (`bail/`, `defamation/`, `civil-procedure/`,
+`criminal-other/`, `distractors/`, `scanned-ocr-only/`).
+
+**What the reader must handle in these portal files (all of P11–P26, S1–S4):** every page carries an
+e-filing footer — `DD/MM/YYYY HH:MM:SS <case no.> Kand. <n> S/N <serial> **Note : Serial number will be used
+to verify the originality of this document via eFILING portal`. It is often spliced into the middle of a
+sentence in the extracted text. Strip it before splitting paragraphs, and never read its timestamp as the
+decision date (the decision date is at the end: "Dated …" / "Bertarikh …").
 
 ## Corrections to the AI's suggestions (why every row is checked)
 - P6: the AI said "Sandakan, case name not indexed". The PDF is *Arab-Malaysian Credit Bhd v Nationwide
@@ -45,9 +63,11 @@ checked the same way. Files are saved, git-ignored, in `Case Files Public/<topic
 ## Gaps still to fill (manual search on the e-judgment portal)
 The lawyer's private set now covers bail, striking out and res judicata (spec §18), so the public demo should
 mirror those topics:
-- **Bail: done (8 text-layer cases, P11–P18).** Optional: one or two more about the *amount* of bail
+- **Bail: done (10 text-layer cases, P11–P20).** Optional: one or two more about the *amount* of bail
   (quantum) with a text layer; the portal's search "bail" has 6 pages, pages 4–6 not yet checked.
-- **Striking out: need ~4** (O. 18 r. 19 Rules of Court 2012; "striking out" + "plainly and obviously").
+- **Other areas of law: done (P21–P26, BM criminal: drugs, road traffic deaths, s 377C, MACC prohibition
+  order).** Shows ANV is not a bail app (§16.7). No more needed.
+- **Striking out: still need ~4 — none found yet (6 Dec).** (O. 18 r. 19 Rules of Court 2012; "striking out" + "plainly and obviously").
   Claude's attempt on 5 Dec night failed: the portal's search returned server errors (HTTP 500) for
   `striking out` and `striking` (the earlier `bail` search worked, so it may be load or a temporary fault —
   retry later, or try `strike`, `O. 18`, `Aturan 18`, `pembatalan` with **Jenis Kes = Sivil**). CommonLII

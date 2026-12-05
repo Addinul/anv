@@ -889,6 +889,13 @@ Rules:
 - **A third layout** joins §14.1: *court portal judgment* (no headnote, no star pages, usually `[n]` or
   numbered paragraphs, court header on page 1). The reader must handle it; topic tags for these come from the
   text (§15.1), since there are no catchwords.
+- **Court-portal e-filing footer (6 Dec).** Every page of a portal judgment carries
+  `DD/MM/YYYY HH:MM:SS <case no.> Kand. <n> S/N <serial> **Note : Serial number will be used to verify the
+  originality of this document via eFILING portal`, often spliced mid-sentence in the extracted text. Strip it
+  before splitting paragraphs and quoting; its timestamp is the filing time, **never the decision date** (that
+  is at the end: "Dated …" / "Bertarikh …"). Same rule as the LexisNexis export date.
+- **ID masking must match loose formats.** Some judgments print NRIC as `740602 – 08 – 5027` (spaces, en
+  dashes), not only `740602-08-5027`. Mask both, and passport numbers near "passport" / "pasport" / "paspot".
 
 ### Calls Claude made (check while reading)
 - Build split: Claude specs/tests/reviews, ILMUcode writes code (§4.1).
