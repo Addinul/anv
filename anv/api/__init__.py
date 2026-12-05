@@ -2,18 +2,21 @@
 
 Areas own their routers: ingest/, reader/, organiser/, library/, assistant/,
 digest/, demo/ each add an APIRouter under anv/<area>/ and register it here.
-The base provides: app factory, workspace guard, static PWA serving, health.
+The base provides: app factory, workspace guard + owner login for the real
+workspace (review fix 5), static PWA serving, health routes.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from anv import auth
 from anv.store import Store, WORKSPACES
 
 WEB_DIR = Path(__file__).resolve().parent.parent.parent / "web"
@@ -23,6 +26,7 @@ _WS_PATH = re.compile(r"^/api/([^/]+)/")
 
 def create_app(store: Store) -> FastAPI:
     app = FastAPI(title="ANV", version="0.1.0")
+    sessions = auth.Sessions(os.environ.get("SESSION_SECRET", "dev-secret"))
 
     # Area routers register here as they land, e.g.:
     #   from anv.ingest.routes import router as ingest_router
@@ -30,11 +34,45 @@ def create_app(store: Store) -> FastAPI:
 
     @app.middleware("http")
     async def workspace_guard(request: Request, call_next):
-        """/api/<workspace>/... is the only shape; unknown workspaces 404."""
+        """/api/<workspace>/... only; unknown workspaces 404. The real
+        workspace requires an owner session (§8.11); until
+        OWNER_PASSWORD_HASH is configured it is disabled outright (fix 5)."""
         match = _WS_PATH.match(request.url.path)
-        if match and match.group(1) not in WORKSPACES:
-            return JSONResponse(status_code=404, content={"detail": "unknown workspace"})
+        if match:
+            ws = match.group(1)
+            if ws not in WORKSPACES:
+                return JSONResponse(
+                    status_code=404, content={"detail": "unknown workspace"})
+            if ws == "real":
+                if not auth.owner_hash_configured():
+                    return JSONResponse(status_code=503,
+                                        content=auth._DISABLED_MSG)
+                token = request.cookies.get(auth.COOKIE_NAME)
+                if request.url.path != "/api/real/login" and \
+                        not sessions.valid(token):
+                    return JSONResponse(
+                        status_code=401, content={"detail": "login required"})
         return await call_next(request)
+
+    @app.post("/api/real/login")
+    def login(body: dict, response: Response):
+        if not auth.verify_password(body.get("password", ""),
+                                    os.environ["OWNER_PASSWORD_HASH"]):
+            return JSONResponse(status_code=401,
+                                content={"detail": "wrong password"})
+        token = sessions.create()
+        response.set_cookie(
+            auth.COOKIE_NAME, token,
+            httponly=True, secure=True, samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        return {"ok": True}
+
+    @app.post("/api/real/logout")
+    def logout(request: Request, response: Response):
+        sessions.drop(request.cookies.get(auth.COOKIE_NAME))
+        response.delete_cookie(auth.COOKIE_NAME)
+        return {"ok": True}
 
     @app.get("/api/health")
     def health():
