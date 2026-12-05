@@ -353,14 +353,15 @@ def scoped_sql(table: str, workspace_id: str,
                where: str = "", order: str = "") -> tuple[str, list]:
     """Build a workspace-scoped SELECT for a known table.
 
-    Raises ValueError for unknown tables so no new table can be queried
-    unscoped by accident. Paragraphs and citations join documents to scope.
+    Placeholder-only `where` clauses pair with the params argument of
+    fetch_scoped (probe fix 4). Raises ValueError for unknown tables so no
+    new table can be queried unscoped by accident. Paragraphs and citations
+    join documents to scope.
     """
     Store.check_workspace(workspace_id)
     if table not in _SCOPED_TABLES:
         raise ValueError(f"unscoped table: {table!r}")
     ws_col, id_col = _SCOPED_TABLES[table]
-    params = [workspace_id]
     if table == "paragraphs":
         sql = ("SELECT p.* FROM paragraphs p JOIN documents d"
                " ON d.id = p.document_id WHERE d.workspace_id = ?")
@@ -373,11 +374,53 @@ def scoped_sql(table: str, workspace_id: str,
         sql += f" AND ({where})"
     if order:
         sql += f" ORDER BY {order}"
-    return sql, params
+    return sql, []
 
 
 def fetch_scoped(db: sqlite3.Connection, table: str, workspace_id: str,
-                 where: str = "", order: str = "") -> list[sqlite3.Row]:
-    """Run scoped_sql and return rows — the read path areas must use."""
-    sql, params = scoped_sql(table, workspace_id, where, order)
-    return db.execute(sql, params).fetchall()
+                 where: str = "", order: str = "",
+                 params: list | tuple = ()) -> list[sqlite3.Row]:
+    """Run scoped_sql and return rows — the read path areas must use.
+
+    `params` binds the placeholders in `where` (values only; never splice
+    user input into the SQL string).
+    """
+    sql, _ = scoped_sql(table, workspace_id, where, order)
+    return db.execute(sql, [workspace_id, *params]).fetchall()
+
+
+def search_fts_scoped(db: sqlite3.Connection, workspace_id: str,
+                      match: str, limit: int = 50) -> list[sqlite3.Row]:
+    """Workspace-scoped FTS search over paragraphs (probe fix 4).
+
+    Returns the matching paragraphs of *this workspace only*, joined to
+    documents for scope. `match` is an FTS5 MATCH expression — callers pass
+    user terms through the fts5 quoted-token form, never raw SQL.
+    """
+    Store.check_workspace(workspace_id)
+    sql = (
+        "SELECT p.* FROM paragraphs_fts f"
+        " JOIN paragraphs p ON p.id = f.rowid"
+        " JOIN documents d ON d.id = p.document_id"
+        " WHERE paragraphs_fts MATCH ? AND d.workspace_id = ?"
+        " LIMIT ?"
+    )
+    return db.execute(sql, (match, workspace_id, limit)).fetchall()
+
+
+def fetch_document_tags_scoped(db: sqlite3.Connection, workspace_id: str,
+                               document_id: int) -> list[sqlite3.Row]:
+    """Tags of one document, scoped to the workspace (probe fix 4).
+
+    Joining through documents guarantees a demo document_id can never see
+    real-workspace tags (and vice versa), even if the id is wrong.
+    """
+    Store.check_workspace(workspace_id)
+    sql = (
+        "SELECT t.*, dt.source, dt.confidence FROM document_tags dt"
+        " JOIN tags t ON t.id = dt.tag_id"
+        " JOIN documents d ON d.id = dt.document_id"
+        " WHERE dt.document_id = ? AND d.workspace_id = ? AND t.workspace_id = ?"
+        " ORDER BY t.facet, t.name"
+    )
+    return db.execute(sql, (document_id, workspace_id, workspace_id)).fetchall()
