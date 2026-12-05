@@ -20,6 +20,20 @@ the video.
 | P8 | Goh Leong Yong v ASP Khairul Fairoz & 3 Ors | Federal Court | 05(HC)-158-11/2020(W) | 2021 | Summary of judgment | 37 | yes | Habeas corpus / preventive detention; bail peripheral (6) | no | Distractor / related |
 | P9 | Maria Chin Abdullah v Ketua Pengarah Imigresen & Anor | Federal Court | 01(f)-5-03/2019(W) | 8 Jan 2021 | Summary of grounds | 18 | yes | Travel ban / passport; bail mentioned once | no | Distractor; related to passport conditions |
 | P10 | Dato' Seri Mohd Najib bin Hj Abdul Razak v Pendakwa Raya | Court of Appeal | W-05-110-03/2019 | 7 May 2019 | Press summary | 5 | yes | Bias in opposing bail (5) | no | Weakly related to bail |
+| P11 | Pendakwa Raya v Cheng Dee Wen & 3 Ors | Sessions Court, Butterworth | PB-62ATIP-17-10/2026 | 11 Nov 2026 | Grounds (BM) | 15 | yes | Bail for a non-bailable offence, s 388 CPC (38) | **yes** | Demo: bail (BM) |
+| P12 | Rahman Md Fizur v Pendakwa Raya | High Court, Butterworth | PB-43-46-07/2026 & PB-43-47-07/2026 | 5 Oct 2026 | Grounds | 15 | yes | Revision of a refusal of bail, s 388 (32) | **yes** (passport no.) | Demo: bail |
+| P13 | Yang Yang & Ors v Pendakwa Raya | Court of Appeal | W-07-52-06/2026 | 1 Sep 2026 | Grounds | 22 | yes | Whether refusal of bail is appealable (55) | **yes** (passport nos.) | Demo: bail |
+| P14 | Abdul Hamid Shaikh bin Abdul Razak Shaikh v Pendakwa Raya | High Court, Kuala Lumpur | WA-42H-16-07/2025 (portal lists WA-42(Ors)-38-07/2025) | 8 Apr 2026 | Grounds (BM) | 16 | yes | Release of passport held as a bail condition ("paspot"); RM50,000 bail with one surety | **yes** | Demo: bail; **BM twin of Tengku Adnan** |
+| P15 | Pendakwa Raya v Zhou Qiang | Sessions Court, Kuala Lumpur | WA-62PT-153-02/2025 | 3 Mar 2025 | Grounds (BM) | 6 | yes | Bail refused for a non-bailable immigration offence; risk of absconding (12) | no | Demo: bail (aggravating factor) |
+| P16 | Chan Ah Moi v Pendakwa Raya | High Court, Johor Bahru | JA-44-15-02/2026 | 13 Mar 2026 | Grounds | 16 | yes | s 388 CPC v s 41B Dangerous Drugs Act (40) | no | Demo: bail |
+| P17 | Jun Julina binti Zainudin v Pendakwa Raya | High Court, Temerloh | CB-44-2-03/2026 | 18 Aug 2026 | Grounds | 22 | yes | Bailability where enhanced punishment applies, DDA (37) | **yes** | Demo: bail |
+| P18 | Leang Win Son v Pendakwa Raya | High Court, Johor Bahru | JA-43-37-10/2025 | 15 Oct 2025 | Grounds | 18 | yes | Revision of bail; fresh evidence (37); cites *Zulkifflee* (also cited by all 3 of his bail files) | **yes** | Demo: bail |
+| S1 | Krishnamoorthy a/l Tannimalay v Pendakwa Raya | High Court (Selangor, from case no.) | BA-44-102-07/2026 | 7 Oct 2026 | Grounds | 28 | **no (scanned)** | Bail pending trial under SOSMA (per portal catchwords) | ? | OCR extra only |
+| S2 | Thanachelvan a/l Perumal v Pendakwa Raya | High Court (Selangor, from case no.) | BA-44-116-07/2026 | 7 Sep 2026 | Grounds | 19 | **no (scanned)** | s 388 discretion v SOSMA (per portal catchwords) | ? | OCR extra only |
+| S3 | Zhou Ting v Pendakwa Raya | High Court, Kuala Lumpur | WA-43-26-05/2026 | 14 May 2026 | Grounds | 18 | **no (scanned)** | Bail set at RM3,000 with two sureties (per portal catchwords) | ? | OCR extra only; the best quantum case if OCR lands |
+
+P11–P18 and S1–S3 were found by Claude on the e-judgment portal on 5 Dec 2026 (search "bail", pages 1–3) and
+checked the same way. Files are saved, git-ignored, in `Case Files Public/<topic>/`.
 
 ## Corrections to the AI's suggestions (why every row is checked)
 - P6: the AI said "Sandakan, case name not indexed". The PDF is *Arab-Malaysian Credit Bhd v Nationwide
@@ -31,8 +45,8 @@ the video.
 ## Gaps still to fill (manual search on the e-judgment portal)
 The lawyer's private set now covers bail, striking out and res judicata (spec §18), so the public demo should
 mirror those topics:
-- **Bail: 0 genuine public bail cases so far.** Need ~6 High Court / Sessions Court rulings on quantum of
-  bail, bail conditions (passport surrender) or refusal.
+- **Bail: done (8 text-layer cases, P11–P18).** Optional: one or two more about the *amount* of bail
+  (quantum) with a text layer; the portal's search "bail" has 6 pages, pages 4–6 not yet checked.
 - **Striking out: need ~4** (O. 18 r. 19 Rules of Court 2012; "striking out" + "plainly and obviously").
 - Default judgment is no longer a priority (P6 stays as a distractor).
 

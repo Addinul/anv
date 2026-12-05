@@ -26,3 +26,4 @@ venv/
 # Real case files from the lawyer (LexisNexis/CLJ copyright, confidential) — never commit
 Case Files Genuine/
 private_samples/
+Case Files Public/
