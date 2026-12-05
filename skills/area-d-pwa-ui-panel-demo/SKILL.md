@@ -1,28 +1,53 @@
-# ANV Area D — PWA Shell, UI, Waveform, Runs-on-ILMU Panel, Demo Workspace, Deploy
+# ANV Area D — PWA Shell, UI, Runs-on-ILMU Panel, Demo Workspace, Deploy; Waveform as an extra
 
 Part of the ANV workspace (spec: `docs/superpowers/specs/2026-12-05-anv-design.md`).
 Owner: one team member on their own ILMUcode seat. Read the spec sections below before writing code.
 
+**Priority (§15.2): Area D's core is the PWA shell, UI for waves 1–2 (upload judgments, topic
+sorting, research brief + case list, digest text), Runs-on-ILMU panel, demo workspace and deploy.
+The waveform, the voice-note UI and the spoken-briefing audio player are extras under §15.3.**
+
 - **Contract:** the app is an installable PWA (manifest, service worker, HTTPS) where Android
   Share → ANV delivers files to the Inbox (F13); the UI is premium and calm — no build step,
-  vanilla JS modules + CSS served by FastAPI (F11, and the shell for everything the other areas
-  build); the waveform is a Canvas 2D, 3–4 layered flowing waves with soft additive glow driven by
-  a Web Audio `AnalyserNode`, with idle / listening / thinking / speaking states, 60 fps on a
-  mid-range Android phone, static line under `prefers-reduced-motion`; the "Runs on ILMU" panel
-  lists every AI call — time, feature, model, tokens, est. RM, plan/PAYG, latency, "processed in
-  Malaysia", "content not stored" (F12); the demo workspace is a seeded, pre-processed, made-up
-  workspace any judge can open without signing up, resetting at 03:00 MYT and via
-  `POST /demo/reset`, with credit caps and friendly pause messages (F14). Area D also owns deploy
-  (HTTPS, always-on for the scheduler) and the demo video.
+  vanilla JS modules + CSS served by FastAPI (and the shell for everything the other areas build);
+  the waveform — Canvas 2D, 3–4 layered flowing waves with soft additive glow driven by a Web Audio
+  `AnalyserNode`, with idle / listening / thinking / speaking states, 60 fps on a mid-range Android
+  phone, static line under `prefers-reduced-motion` — is an **extra** (§15.3): no waveform means no
+  change to any core page; the "Runs on ILMU" panel lists every AI call — time, feature, model,
+  tokens, est. RM, plan/PAYG, latency, "processed in Malaysia", "content not stored" (F12); the
+  demo workspace is a seeded, pre-processed, made-up workspace any judge can open without signing
+  up, resetting at 03:00 MYT and via `POST /demo/reset`, with credit caps and friendly pause
+  messages (F14). Area D also owns deploy (HTTPS, always-on for the scheduler) and the demo video.
+
+## Extras rules (§15.3 — waveform, voice-note UI, spoken-briefing player)
+
+The waveform and every voice/spoken-briefing UI element must obey all of these; they must never
+weaken the client's own features:
+
+1. **Built last.** No extra starts until wave 1's tests and golden set pass on the live URL.
+2. **Off the core path.** Extras live in their own modules behind a setting (`features.waveform`,
+   `features.voice`, `features.tts`). Turning one off, or it failing, changes nothing else — the
+   voice-note UI hides cleanly when `features.voice` is off; the briefing shows text only when
+   `features.tts` is off.
+3. **Fail alone.** A failing extra never blocks a page, a search or a filing.
+4. **No cost to speed.** Extras add no latency to upload, sorting or search (render after the
+   response, or on demand).
+5. **Own budget.** Extras draw from their own daily RM cap, so they can't starve search or the
+   reader.
+6. **Own tests.** Each extra has tests, and the full core suite still runs green with all extras
+   switched off.
+7. **First to cut.** If anything in waves 1–2 is late, extras are dropped first (§11 cut order:
+   waveform first).
 
 ## Details that must hold (spec §8.7–§8.10, §11)
 
 - **PWA:** `manifest.webmanifest` with icons, `display: standalone`, `share_target` (POST,
   `multipart/form-data`, `files` accepting PDF/DOCX/images, `text` for the optional sender note).
   Service worker caches the app shell **only, never documents**. HTTPS is required (mic + install).
-- **Waveform:** states idle (slow breathing line), listening (mic `AnalyserNode`), thinking (gentle
-  shimmer), speaking (playing audio). Feel: premium, calm, never jittery — like Gemini Live's voice
-  mode.
+- **Waveform (extra, §15.3):** states idle (slow breathing line), listening (mic `AnalyserNode`),
+  thinking (gentle shimmer), speaking (playing audio). Feel: premium, calm, never jittery — like
+  Gemini Live's voice mode. Renders only when `features.waveform` is on; a static line under
+  `prefers-reduced-motion`; its absence changes no other page.
 - **Runs on ILMU panel:** reads `ai_calls` (written by the `ilmu/` wrapper, owned by the shared
   base). Last 50 calls, totals per model, fixed line "AI processing: ILMU API, Malaysia. Content
   storage: off for every request." If hosting is not in Malaysia, the panel says where the app
@@ -52,6 +77,9 @@ Owner: one team member on their own ILMUcode seat. Read the spec sections below 
   429 from ILMU produce the friendly message, not a raw error.
 - Digest slot uses `ANV_DEMO_DAILY_CAP_RM` / `ANV_REAL_DAILY_CAP_RM` from env with sane defaults.
 - Auth: real workspace requires login; demo route works without.
+- Extras rules (§15.3): the full core suite runs green with `features.waveform`, `features.voice`
+  and `features.tts` switched off; a failing waveform or audio player never blocks a page, search
+  or filing; the voice-note UI hides cleanly when its feature setting is off.
 - Manual checks before submit: install the PWA on an Android phone; share a PDF from WhatsApp;
   record a BM voice note; play a briefing; open the live URL in a private window as a judge would.
   PWA install + share target, waveform frame rate and reduced-motion fallback are verified by

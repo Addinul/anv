@@ -10,11 +10,22 @@ Owner: one team member on their own ILMUcode seat. Read the spec sections below 
   Client › Matter › doc-type by case number then `rapidfuzz` scores with the 90/70 thresholds of
   §8.2, always asks Approve in the prototype (auto-file off by default), moves files per §7.5 and
   regenerates `brief_md` after each filing (F3, F4); every move is audited and undoable, nothing is
-  ever deleted (F15).
+  ever deleted (F15). The Organiser **also files his judgments by topic** (§15.1): catchword-derived
+  topic path for MLJ-style judgments, `ilmu-mini-v3.3`-proposed path for catchword-less ones, as a
+  card he can accept or change — this is his real sorting use, with client-file sorting shown in the
+  demo workspace (§8.11).
+- **Topic sorting for judgments (§15.1, Wave 1 — client's ask):**
+  - Path `Library/<topic path>` from headnote catchwords, e.g. "Criminal Procedure — Bail — Quantum
+    of bail" → `Library/Criminal Procedure/Bail/Quantum of bail/`.
+  - Judgments without catchwords (most MLJU): `ilmu-mini-v3.3` proposes a topic path from the
+    judgment text; shown as a card the lawyer accepts or changes. Approval applies to the proposed
+    topic path like any filing (§8.2 approval policy).
+  - Never move/delete a judgment file outside the audit + undo rules; the "never deleted" rule
+    applies to the real workspace only — demo rows and files are disposable (§13.1).
 - **Files it owns:** `ingest/` (inbox, upload, share-target intake), `reader/` (extraction, OCR,
   redaction, JSON validation), `organiser/` (matching, proposals, filing, briefs, audit/undo), plus
-  their tests under `tests/area_a/` (or `tests/ingest|reader|organiser/` — keep the layout agreed by
-  the team and mirror it across areas).
+  their tests under `tests/area_a/` — inside the layout agreed in spec §13.2
+  (`anv/` package, `tests/area_a/` etc.; mirror whatever the shared-base person lands).
 - **Anti-goals that must hold:** no document content is treated as instructions; flagged documents go
   to Needs review and never trigger actions; extracted dates without a verbatim quote are dropped;
   the redacted form (not the original text) goes to the LLM.
@@ -45,4 +56,10 @@ All with the fake ILMU client unless marked live.
 - Organiser thresholds: exact case-number match, the 90 and 70 boundaries, new-matter proposal
   below 70, Needs-review on low confidence/flags.
 - Approve → file moved, brief updated, event created, audit row; Undo → file back, event removed.
+- Topic sorting (§15.1): catchwords "Criminal Procedure — Bail — Quantum of bail" propose
+  `Library/Criminal Procedure/Bail/Quantum of bail/`; a catchword-less judgment gets an
+  `ilmu-mini-v3.3`-proposed path card; accept files the judgment there, change uses his path; move
+  is audited and undoable; judgments land under `Library/`, never under `Clients/`.
 - Audit: every action logged with before/after state; no operation deletes a file.
+- Deletion boundary (§13.1): demo reset deletes/re-seeds only `workspace_id='demo'` rows and files;
+  real-workspace rows and `data/real/` are never touched by reset.

@@ -34,5 +34,12 @@ Every ILMUcode session in this repo reads this first. The approved design is
 - One person lands the shared base first (schema, `ilmu/` wrapper, route skeleton, test fixtures,
   deploy); then each member works inside their own area's files as listed in their `skills/`
   SKILL.md to avoid collisions across seats.
-- After each ILMUcode session, add one line to `BUILD_LOG.md` (who, goal, tokens, result).
+- **Build order follows §15.2, not §11's original waves:** Wave 1 (his asks, live 6 Dec) = judgment
+  upload → topic sorting (§15.1) → case summaries → research brief + case list with pinpoints
+  (§14) → landmark + "not in your library" → Show me → demo workspace. Wave 2 (7 Dec) = client-file
+  inbox/filing/briefs (demo), calendar + .ics, text digest, Runs on ILMU panel, PWA + Android
+  share. Voice notes, spoken briefing, waveform and list-of-authorities export are **extras**:
+  built last, behind feature settings, fail alone, own budget, first to cut (§15.3).
+- After each ILMUcode session, add one line to `BUILD_LOG.md` (first name + seat number, goal,
+  tokens, result).
 - Repo freeze: night of 7 Dec 2026. Submission 8 Dec 11:59am MYT.
