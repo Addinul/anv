@@ -9,7 +9,7 @@ verifying the fix.
 Severity: **BLOCKER** = fix before any new feature work; **MAJOR** = fix before the phase is called
 done; **MINOR** = fix when convenient.
 
-Last reviewed commit: `748797e` (Phase 3b + Phase 4)
+Last reviewed commit: `e36642a` (R4–R8 fixes)
 
 ## Tick log
 - 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
@@ -23,13 +23,18 @@ Last reviewed commit: `748797e` (Phase 3b + Phase 4)
   document text before inserting HTML (good). New R9, R10. **Phase 4 is not done** while R1, R4–R6, R9,
   R10 are open — please work through the open list before polishing anything else.
 
+- 02:55 — 2 new commits (R4–R8 reader fixes + log); all tests green on HEAD; no nudge (working). Reader
+  report re-run on both folders: big improvement — genuine 11/11 names and courts right; public 16/22 names
+  right, courts nearly all found; paragraphs 25–265 per file; catchwords now a clean topic path.
+  R6 DONE; R4, R5, R7 partly done (details below); R8 DONE except P8's date.
+
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
 No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
-Fix order: R1, R4, R5, R6, R9, R10 (MAJOR), then R7, R8. No new features until these are done.
+Fix order: R1, R9, R10, R4, R5 (MAJOR), then R7. No new features until these are done.
 
 - **R9 — MAJOR — OPEN. The golden set never touches real retrieval.** `scripts/golden_set.py:30` always
   uses `FakeIlmuClient`, so "real Genuine 5/6" measures only the FTS path with fake vectors and no
@@ -47,46 +52,32 @@ Fix order: R1, R4, R5, R6, R9, R10 (MAJOR), then R7, R8. No new features until t
   embeddings, i.e. `--live`), folder names never become tags, scanned files land as `needs_ocr` (R8), and
   the offline mode is either removed or used only for tests with synthetic files.
 
-- **R4 — MAJOR — OPEN. Case name and court are wrong on most court-portal files.** In the reader report on
-  "Case Files Public" (22 text-layer files), the case name is a sentence fragment or a cited case in ~15
-  (P1, P3, P4, P5, P6, P7, P9, P11, P12, P14, P16, P17, P18, P20, P21–P26 — e.g. P21–P23 all come out as a
-  case they cite; P25 "PENDAKWA RAYA v S"), and court is "-" in ~18. In "Case Files Genuine",
-  *Kompleks Perkayuan* gets a sentence as its name and *Malayan United Finance* gets a cited case's name.
-  For P18 the stored case name even includes the party's IC number. File cards, search results and the demo
-  will show these. Done when: (a) portal header parsing reads the parties between `ANTARA`/`BETWEEN` and
-  `LAWAN`/`AND` (multi-party, "& Ors"), court from the header's first lines (`DALAM MAHKAMAH …`,
-  `IN THE HIGH COURT …`, `MAHKAMAH RAYUAN`, `FEDERAL COURT`); LexisNexis name from the title block, never
-  from "Cases referred to"; (b) when the rules give a low-confidence name (no " v "/" lwn ", > 120 chars,
-  lowercase sentence words, matches a cited case), the §18 AI fallback (ilmu-mini, IDs masked, via the
-  wrapper) extracts case name, court and date, and its answer must appear in the document text; (c) ID
-  numbers are stripped from stored case names; (d) a test on a fixture per layout; (e) the reader report
-  shows a correct name and court for ≥ 20 of the 22 public text files and all 11 genuine files.
+- **R4 — MAJOR — OPEN (part done).** Now right: all 11 genuine files; public P1, P3–P6, P7, P10, P12,
+  P15, P16, P18–P20, P24–P26. Still wrong: **P13** (gets *Arjunan*, a cited case), **P14** ("1 v PENDAKWA
+  RAYA" — first party is the applicant), **P17** (a statute fragment), **P21–P23** (all three get
+  *Balachandran*, a cited case — the real parties are in the `DI ANTARA … LWN …` header), **P9** ("GROUNDS OF
+  JUDGMENT OF"). **P11's stored name still contains the accused's IC number** — strip `(NO KP: …)` /
+  `(No. K/P: …)` / `(IC NO. …)` from party names before storing. Done when those 7 are right (the §18 AI
+  fallback is fine for the hard ones) and no stored case name contains an ID number.
 
-- **R5 — MAJOR — OPEN. Paragraphs are too coarse for pinpoints.** `[n]` paragraphs are not detected in
-  reported MLJ files that have them: Ng Chia Wei (paragraphs only) → 5 passages, 0 numbered; Jamboi and
-  Kompleks Perkayuan (star pages *and* paragraphs) → 0 numbered. Star-page-only judgments are split into
-  ~12 passages for a whole judgment (Soo Shiok Liong, Bandar Builder, Raja Zainal Abidin), so "Show me" and
-  verified quotes can't land on the right spot. Portal files P12, P14, P17, P18, P24, P4 collapse to 1–5
-  passages (numbered `1.` style and/or footer splicing). Done when: `[n]` with or without a following space
-  is found in all MLJ variants; star-page judgments split at paragraph breaks (blank line / indented first
-  line) into roughly 40–150 passages, each tagged with its star page; portal `1.`/`[1]` styles split; every
-  text-layer file in both folders has ≥ 10 passages; a fixture test for each case.
+- **R5 — MAJOR — OPEN (part done).** `[n]` detection fixed (Ng Chia Wei 45, Jamboi 39, Kompleks 141
+  numbered) and portal files now split well. Still coarse: the **star-page-only** LexisNexis judgments —
+  Soo Shiok Liong, Bandar Builder, Raja Zainal Abidin — 16 passages each; Malayan United Finance 21; Asia
+  Commercial Finance 37. Soo Shiok Liong is the landmark the golden set expects at "at 387–388", so its
+  passages must be paragraph-sized. Done when each of these has ≥ 40 passages, split at the original
+  paragraph breaks (LexisNexis text has a blank line or an indented first line between paragraphs), each
+  carrying its `[*NNN]` page.
 
-- **R6 — MAJOR — OPEN. Catchword tags are cut at line wraps.** Tags come out as line fragments, e.g. one
-  tag "Civil Procedure - Res judicata - Cause of action estoppel - Two similar causes of action between
-  similar" and the next "parties in two different proceedings - …". Done when: wrapped catchword lines are
-  joined first; each catchword is split on ` - ` / ` – ` / ` — ` into a topic path (level 1 "Civil
-  Procedure", level 2 "Res judicata", level 3 "Cause of action estoppel") stored as parent/child topic
-  tags; long descriptive tails (the "Whether …" questions) are not tags; test with the s01/s03 fixtures.
+- **R6 — DONE (`16252a4`).** Catchwords become a clean topic path (e.g. Civil Procedure › Res judicata ›
+  Cause of action estoppel). MINOR follow-up: drop long tails that are questions or holdings ("Sama ada …",
+  "Whether …", "… given in first proceeding") from tags.
 
-- **R7 — MINOR — OPEN.** Citations list the document itself first (e.g. each genuine file's own name
-  appears as its first "citation", with treatment None). Exclude citations that match the document's own
-  citation or case name. Court strings lose the closing bracket ("SUPREME COURT (KUALA LUMPUR"). Bandar
-  Builder's case name includes its citation.
+- **R7 — MINOR — OPEN (check).** `reader_report.py` still lists each genuine file's own name as its first
+  citation. If self-citations are filtered when rows are written, make the report show the filtered list
+  so the check is honest; if not, filter them.
 
-- **R8 — MINOR — OPEN.** P8 (Goh Leong Yong) decision date not found; the five scanned files return 0–1
-  passage — fine (OCR is an extra), but they should get status `needs_ocr` and a clear message in the
-  Inbox, not look processed.
+- **R8 — DONE except one.** Scanned files get `needs_ocr`. P8 (Goh Leong Yong) still has no decision
+  date — MINOR.
 
 - **R1 — MAJOR — OPEN (still).** Nothing loads `.env` yet (no loader in `anv/`, `scripts/`,
   requirements). Without it `scripts/golden_set.py` and local runs have no ILMU key. Done when: a small
