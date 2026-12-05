@@ -28,11 +28,14 @@ from pathlib import Path
 # Court-portal e-filing footer (§18): "05/12/2099 09:41:12 <case no> Kand. n
 # S/N serial **Note : Serial number ... eFILING portal", often mid-sentence.
 EFILING_FOOTER_RE = re.compile(
-    r"\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2}\s+\S+\s+Kand\.\s*\d+\s+S/N\s*\d+"
-    r"\s*\*{0,2}Note\s*:?\s*Serial number will be used to verify the"
-    r" originality of this document via eFILING portal",
+    r"\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2}\s+\S+\s+Kand\.\s*\d+\s+S/N\s*\S+"
+    r"(?:\s*\*{0,2}Note\s*:?\s*Serial number will be used to verify the"
+    r"\s+originality of this document via eFILING portal)?",
     re.IGNORECASE,
 )
+# date-time tokens that can splice into party lines (R12a)
+DATETIME_RE = re.compile(
+    r"\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2}")
 
 # LexisNexis cover sheet markers: skip page 1 when present (§14.1).
 COVER_SHEET_RE = re.compile(
@@ -265,6 +268,14 @@ def read_pages(pages_text: list[str]) -> Reading:
         reading.cover_sheet_skipped = True
         cover_text = pages_text[0]
 
+    # e-filing footers stripped everywhere (R12a): portal files have no
+    # cover, so page 0's footer reaches field extraction unstripped
+    if cover_text:
+        cover_text = EFILING_FOOTER_RE.sub(" ", cover_text)
+    else:
+        # no cover: page 0 is body; strip before any use
+        pages_text = [EFILING_FOOTER_RE.sub(" ", p) for p in pages_text]
+
     body_pages = strip_noise(body_pages, reading)
     reading.layout = detect_layout(body_pages)
 
@@ -272,16 +283,28 @@ def read_pages(pages_text: list[str]) -> Reading:
     _extract_headnote_fields(cover_text + "\n" + text, reading)
     reading.suspicious_instructions = _find_suspicious(text)
     reading.citations_in_text = _find_in_text_citations(text)
-    # exclude the document citing itself (R7): the own citation echoed
-    # in the head is not a citation
+    reading.passages = _split_passages(body_pages, reading)
+    _guess_language(text, reading)
+    # exclude the document citing itself (R7, R12c): by own citation
+    # AND by own case name — after case extraction so case_name is set
     own_cit = reading.citation
+    from rapidfuzz import fuzz
+
+    def _own_name_echo(cited: str) -> bool:
+        own = reading.case_name
+        if not own:
+            return False
+        # partial_ratio: cited names are often truncated mid-name
+        # (R12c) — a contained prefix still means the document itself
+        return fuzz.partial_ratio(own.strip().lower(),
+                                  cited.strip().lower()) >= 95
+
     reading.citations_in_text = [
         c for c in reading.citations_in_text
         if not (own_cit and _same_citation_text(own_cit,
                                                  c["cited_citation"]))
+        and not _own_name_echo(c["cited_name"])
     ]
-    reading.passages = _split_passages(body_pages, reading)
-    _guess_language(text, reading)
     return reading
 
 
@@ -559,6 +582,8 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
             r"^.*?(?:JURISDICTION\)|MALAYSIA)\s*[A-Z()0-9:\- ]*?\s*", "",
             left) if "JURISDICTION" in left or "MALAYSIA" in left else left
         name = re.sub(r"\s+", " ", f"{left} v {m.group(2).strip()}")
+        # drop a leading 'Summary of' (R12b)
+        name = re.sub(r"^\s*Summary of\s+", "", name, flags=re.I)
         return None, name
     for line in text.splitlines()[:40]:
         m2 = re.match(
@@ -566,9 +591,12 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
             r"(?:v\.?|lwn|versus|LAWAN)\s+"
             r"([A-Z][^,;:\n]{3,70}?)\s*$", line)
         if m2:
-            return None, re.sub(
+            name2 = re.sub(
                 r"\s+", " ",
                 f"{m2.group(1).strip()} v {m2.group(2).strip()}")
+            # drop a leading 'Summary of' (R12b)
+            name2 = re.sub(r"^\s*Summary of\s+", "", name2, flags=re.I)
+            return None, name2
     return None, None
 
 
@@ -583,7 +611,9 @@ def _find_in_text_citations(text: str) -> list[dict]:
         r"|\(\d{4}\)\s*CLJ\s*Rep\s*\d+))",
         text,
     ):
+        from anv.reader.portal import strip_sentence_prefix
         cited_name = f"{m.group(1).strip()} v {m.group(2).strip()}"
+        cited_name = strip_sentence_prefix(cited_name)
         treatment = _treatment_after(text, m.end())
         results.append({
             "cited_name": re.sub(r"\s+", " ", cited_name),

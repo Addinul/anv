@@ -65,6 +65,10 @@ def portal_case_name(text: str) -> str | None:
     suffixes and numbered parties (to AND/DAN or LAWAN); standalone
     LAWAN; same-line 'X LAWAN Y'; parties before AND; press summaries.
     IC/passport lines stripped from names."""
+    # strip e-filing footers FIRST: they splice into party lines
+    # (R12a: P14's respondent was a timestamp)
+    from anv.reader.core import EFILING_FOOTER_RE
+    text = EFILING_FOOTER_RE.sub(" ", text)
     lines = [ln.strip() for ln in text.splitlines()]
 
     def first_party(side_lines: list) -> str | None:
@@ -161,14 +165,49 @@ def portal_case_name(text: str) -> str | None:
                 if above and below:
                     return f"{above} v {below}"
                 break
-        break
+        # no party block found after this case number — try the next
+        # case-number line (a second header deeper in the file) and the
+        # summary form; don't break the outer scan here
 
     m = re.search(r"^\s*(?:Summary of|Ringkasan)\s+(.+?)\s*$",
                   text, re.IGNORECASE | re.MULTILINE)
     if m and re.search(r"\s(?:v\.|versus|lwn|lawan)\s",
                        m.group(1), re.IGNORECASE):
-        return _clean_party(m.group(1))
+        # drop the leading 'Summary of' words (R12b)
+        name = m.group(1)
+        name = re.sub(r"^\s*(?:Summary of|Ringkasan)\s+", "", name,
+                      flags=re.IGNORECASE)
+        return _clean_party(name)
     return None
+
+
+def strip_sentence_prefix(name: str) -> str:
+    """R12d: cited-case names sometimes carry the sentence before them
+    ('Thus in the case of X v Y', 'Adalah wajar Mahkamah meneliti: X lwn
+    Y') — keep only the parties: the segment after the last sentence
+    break, then drop leading connector words up to the first
+    capitalised party token."""
+    if " v " not in name and " lwn " not in name and " lawan " not in name:
+        return name
+    parts = re.split(r"[.:]\s+", name)
+    best = parts[-1].strip()
+    for part in parts:
+        if re.search(r"\s(?:v\.|lwn|lawan)\s", part):
+            best = part.strip()
+            break
+    # drop leading connector prose: 'Thus in the case of', 'in', 'kes',
+    # 'the case of' … up to the first token that starts a party name
+    tokens = best.split()
+    while tokens:
+        first = tokens[0]
+        if re.match(r"^(thus|in|the|case|of|kes|dalam|bahawa|bahawa|"
+                    r"ia|ini|dan|atau|sebagaimana|jika|oleh|untuk|"
+                    r"tersebut|berikut|berdasarkan|sejak|sebelum)$",
+                    first, re.I):
+            tokens.pop(0)
+            continue
+        break
+    return " ".join(tokens) if tokens else best
 
 
 def portal_court(text: str) -> str | None:
