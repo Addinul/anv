@@ -326,6 +326,11 @@ def _split_passages(pages: list[str], reading: Reading) -> list[Passage]:
             if bare:
                 flush()
                 report_page = int(bare.group(1))
+                # a star page inside headnote sections means the judgment
+                # body has started (star-page-only MLJ files have no
+                # 'JUDGMENT' line and no [n] markers — R5)
+                if section in ("headnote", "bm_summary", "cases_referred"):
+                    section = "judgment"
                 continue
             # star markers combined with text: they belong to the passage
             # STARTING on this line — flush the previous passage before the
@@ -360,7 +365,48 @@ def _split_passages(pages: list[str], reading: Reading) -> list[Passage]:
     for p in passages:
         if p.section in ("headnote", "bm_summary", "cases_referred"):
             p.para_no = None
-    return passages
+
+    # star-page-only judgments (no [n], no blank-line breaks in the
+    # extracted text) still arrive as long blocks; split them at sentence
+    # boundaries so Show-me and quote verification can land (R5). For
+    # layouts without [n] markers every sentence becomes a passage; with
+    # [n] markers the numbered paragraphs stay intact and only long
+    # blocks are split. Judgment/held sections only.
+    has_numbered = any(pp.para_no is not None for pp in passages)
+    split_threshold = 400 if has_numbered else 120
+    chunk_target = 350 if has_numbered else 160
+    out: list[Passage] = []
+    for p in passages:
+        if p.section in ("judgment", "held") and len(p.text) > split_threshold:
+            sentences = re.split(r"(?<=[.;:])\s+(?=[A-Z0-9])", p.text)
+            chunk: list[str] = []
+            chunk_len = 0
+            for s in sentences:
+                chunk.append(s)
+                chunk_len += len(s)
+                if chunk_len >= chunk_target:
+                    out.append(Passage(
+                        text=" ".join(chunk), section=p.section,
+                        para_no=None, report_page=p.report_page,
+                        pdf_page=p.pdf_page))
+                    chunk = []
+                    chunk_len = 0
+            if chunk:
+                rest = " ".join(chunk)
+                if out and out[-1].report_page == p.report_page and \
+                        len(rest) < (60 if not has_numbered else 120):
+                    out[-1] = Passage(
+                        text=out[-1].text + " " + rest,
+                        section=out[-1].section, para_no=None,
+                        report_page=out[-1].report_page,
+                        pdf_page=out[-1].pdf_page)
+                else:
+                    out.append(Passage(
+                        text=rest, section=p.section, para_no=None,
+                        report_page=p.report_page, pdf_page=p.pdf_page))
+        else:
+            out.append(p)
+    return out
 
 
 def _section_marker(line: str) -> tuple[str, str] | None:
