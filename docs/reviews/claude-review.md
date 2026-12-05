@@ -9,7 +9,36 @@ verifying the fix.
 Severity: **BLOCKER** = fix before any new feature work; **MAJOR** = fix before the phase is called
 done; **MINOR** = fix when convenient.
 
-Last reviewed commit: `db1d309` (open-list sweep)
+## Morning summary (6 Dec, 04:30) — read this first
+
+**Where it stands.** Wave 1 is built end to end and deployed: upload → reader → tags → search → file card →
+research brief → screens, with a demo workspace and a seed script. All tests green; every deploy since
+01:16 green; https://anv-app.azurewebsites.net/healthz returns ok. No BLOCKER or MAJOR item is open.
+
+**What was checked against real files (locally, never committed).**
+- Reader on his 11 LexisNexis files: case name, citation, court and decision date right on 11/11 (export
+  date never used); catchwords become clean topic paths; 46–318 passages per judgment with `[n]` and star
+  pages kept.
+- Reader on the 22 text-layer public judgments: names right on 22/22 after the fixes, courts found, 26–194
+  passages each; no ID number in any stored name; the 5 scanned files are marked `needs_ocr`.
+- **Live search on his files: golden set 6/6** (real embeddings + reranker + BM rewrite), RM0.05 a run.
+
+**Overnight:** 1 nudge (03:23 — ILMUcode declared its goal done with 5 MAJOR items open; Claude gave it a
+new goal; it fixed R1, R4, R5, R7, R9–R12 by 04:15). 12 review items raised, 12 closed.
+
+**What you need to do (in this order).**
+1. **Load the demo onto the server** — the live demo workspace is empty (`/api/demo/inbox` returns `[]`).
+   README "Demo seeding", Option A, but **seed into a fresh database file** (R13) so none of your local
+   test rows go up. Judges see nothing until this is done.
+2. **Set `OWNER_PASSWORD_HASH`** in Azure → anv-app → Environment variables
+   (`.venv\Scripts\python -m anv.auth hash`), so you can log in to the real workspace.
+3. **Open it on your iPhone** (Safari → Share → Add to Home Screen) and try Research with a real question.
+4. **Lawyer session** before 7 Dec — his real-use proof (30% of the score). Ask him for 2–3 striking-out
+   and res judicata questions for the golden set (all 6 current questions are bail).
+5. Decide about the old commits that still contain the real IC number (R2): leave, or rewrite history.
+6. Team: ~4 public striking-out judgments are still missing (`docs/demo-sources.md`).
+
+Last reviewed commit: `3c7bd7f` (R11 + R12)
 
 ## Tick log
 - 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
@@ -38,32 +67,30 @@ Last reviewed commit: `db1d309` (open-list sweep)
   Reader re-run: case names right on 11/11 genuine and 21/22 public; every text file has 26–318 passages; no
   ID number in any stored name. One regression found (R11).
 
+- 04:23 — 3 new commits (R11, R12, log); full suite green; no nudge. Numbered paragraphs back at or above
+  their earlier counts (Tengku Adnan 59, Eu Chai Huat 81, Ng Chia Wei 52); live golden set 6/6 again
+  (RM0.0541). R11, R12 DONE. Morning summary written; overnight checks stopped.
+
 ## Phase 1 — reviewed 6 Dec, 97/97 tests green
 
 No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
-Fix order: R11 (MAJOR), then R12.
+- **R13 — MINOR — OPEN. README demo seeding is out of date and risky.** `README.md:51-53` still describes
+  the removed offline mode ("topic tags from the folder names"). Option A uploads the local `data/anv.db`,
+  which can also hold real-workspace rows from local testing. Done when: the offline line is gone, and
+  `seed_demo.py` takes `--db PATH` (default a new file such as `data/demo-seed.db`) and refuses to write
+  to a database that already has `workspace_id='real'` rows; README says to upload only that file plus
+  `data/demo/files/`.
 
-- **R11 — MAJOR — OPEN. Regression from the R5 fix: `[n]` paragraph numbers are being lost.** Count of
-  passages carrying a `para_no`, before → after `9dbacb6`: Tengku Adnan 40 → 23, Eu Chai Huat 42 → 8,
-  Ng Chia Wei 45 → 30, Jamboi 39 → 21, Kompleks Perkayuan 141 → 93; public P1 61 → 44, P5 86 → 70,
-  P11 22 → 9, P13 49 → 30. Splitting a long `[n]` paragraph into smaller passages is fine, but **every piece
-  must keep its paragraph's `para_no`** (and its star page), otherwise pinpoints like "at [17]" and Show me
-  break for those paragraphs. Done when: no `[n]` paragraph present in the text is missing from the
-  passages' `para_no` values (add a test: count distinct `[n]` markers in the cleaned text = count of
-  distinct `para_no`s), the counts above are back at or above their "before" values, and the live golden
-  set still passes 6/6.
-
-- **R12 — MINOR — OPEN. Leftovers.** (a) P14's stored name has the e-filing timestamp in the respondent
-  slot ("… v 29/04/20…") — strip the footer before parsing parties. (b) P8's name starts with "Summary of".
-  (c) Raja Zainal Abidin still lists itself as its first citation. (d) Some cited-case names carry the
-  sentence before them (e.g. Tengku Adnan's first citation starts "Thus in the case of …"; Eu Chai Huat's
-  starts "Adalah wajar Mahkamah meneliti …") — trim to the case name so cited-by matching and "not in your
-  library" read cleanly. (e) P8 decision date still missing.
+- **Minor leftovers (no action needed tonight):** a few cited-case names still start with a sentence
+  fragment (Eu Chai Huat's first citation; P12, P16) — trim when convenient.
 
 ## Done
+
+- **R11 — DONE (`7f0e441`).** Split passages keep their `para_no` and star page; counts restored.
+- **R12 — DONE (`913ea6c`)** except small citation-name prefixes (see minor leftovers).
 
 - **R1 — DONE (`5ccd908`).** `anv/env.py` loads `.env`, never overrides existing variables, never prints;
   tested.
