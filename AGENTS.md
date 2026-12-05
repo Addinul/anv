@@ -35,7 +35,7 @@ Every ILMUcode session in this repo reads this first. The approved design is
 - **ID masking (§18):** public court PDFs often print NRIC/passport numbers. The viewer, file
   cards and briefs show them as `[IC]` / `[passport]` (stored PDFs unchanged), so the demo video
   never shows anyone's ID (competition rule §16.2). Masking must catch **loose formats**: NRIC as
-  `740602-08-5027` *and* `740602 – 08 – 5027` (spaces, en dashes); passport numbers near
+  `991231-99-0001` *and* `991231 - 99 - 0001` (spaces, en dashes); passport numbers near
   "passport" / "pasport" / "paspot".
 - **Reader layouts (§14.1 + §18)** — layout-aware, never layout-dependent; unknown layout is
   never an error (generic fallback: AI extracts the fields, split on numbered paragraphs, else

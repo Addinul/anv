@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false   # queue overlapping deploys, never collide
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest

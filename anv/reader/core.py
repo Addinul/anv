@@ -97,8 +97,8 @@ DATE_VALUE_RE = re.compile(
 
 EXPORT_DATE_RE = re.compile(r"Printed\s*[:：]\s*(.+)", re.IGNORECASE)
 
-# IC numbers, strict and loose (§8.1, §18): 740602-08-5027 and
-# "740602 - 08 - 5027" (spaces + en dashes). Avoids 12-digit company numbers
+# IC numbers, strict and loose (§8.1, §18): 991231-99-0001 and
+# "991231 - 99 - 0001" (spaces + en dashes). Avoids 12-digit company numbers
 # unless dashed.
 IC_RE = re.compile(r"\b\d{6}\s*[-–—]\s*\d{2}\s*[-–—]\s*\d{4}\b")
 

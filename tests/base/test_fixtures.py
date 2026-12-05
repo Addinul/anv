@@ -116,9 +116,9 @@ def test_s06_efiling_footer_spliced_mid_sentence(texts):
 
 
 def test_s06_loose_ic_formats(texts):
-    """Masking must catch spaced NRICs (§18): 740602 - 08 - 5027."""
+    """Masking must catch spaced NRICs (§18): 991231 - 99 - 0001."""
     text = texts["s06_court_portal_footer.pdf"]
-    assert "740602 - 08 - 5027" in text
+    assert "991231 - 99 - 0001" in text
     assert "811225-13-5533" in text
     assert "P9988776" in text
 

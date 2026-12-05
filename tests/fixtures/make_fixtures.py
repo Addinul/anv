@@ -331,7 +331,7 @@ def build_s06() -> list[str]:
         "",
         "GROUNDS OF JUDGMENT",
         "",
-        "1.  The accused, IC 740602 - 08 - 5027, is charged with a fictional",
+        "1.  The accused, IC 991231 - 99 - 0001, is charged with a fictional",
         "offence under section 99 of the Fictional Act 2099.",
         "2.  The accused applied for bail pending trial. The prosecution",
         "objects on the ground that the accused holds passport P9988776 and",

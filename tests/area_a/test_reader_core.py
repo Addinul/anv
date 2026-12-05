@@ -187,10 +187,10 @@ def test_in_text_citations_found():
 
 
 def test_mask_ids_strict_and_loose():
-    text = ("IC 740602-08-5027 and spaced 740602 - 08 - 5027 and"
+    text = ("IC 991231-99-0001 and spaced 991231 - 99 - 0001 and"
             " passport P9988776 surrendered")
     masked = mask_ids(text)
-    assert "740602" not in masked
+    assert "991231" not in masked
     assert masked.count("[IC]") == 2
     assert "[passport]" in masked
     assert "surrendered" in masked
