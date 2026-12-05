@@ -64,6 +64,20 @@ class ReaderPipeline:
             raise KeyError(f"document {document_id} not found")
         pdf_path = self.store.file_path(workspace_id, row["sha256"])
         reading = read_pdf(pdf_path)
+        # R8: a scanned file (no text layer) needs OCR — an extra (§15.3),
+        # not an error; the Inbox shows a clear status. Injection flags
+        # take precedence (needs_review).
+        total_chars = sum(len(p.text) for p in reading.passages)
+        if not reading.passages or total_chars < 200:
+            if not reading.suspicious_instructions:
+                with self.store.connect(write=True) as db:
+                    db.execute(
+                        "UPDATE documents SET status = 'needs_ocr',"
+                        " flags_json = ? WHERE id = ?",
+                        (json.dumps(["scanned or image-only PDF: OCR is"
+                                     " an extra, not yet enabled"]),
+                         document_id))
+                return reading
         # never crash on odd documents: fall back to the file name
         if not reading.case_name:
             with self.store.connect() as db:
@@ -156,11 +170,16 @@ class ReaderPipeline:
         self._write_citations(db, workspace_id, document_id, reading)
 
     def _write_tags(self, db, workspace_id, document_id, reading, ai_tags):
+        """Catchword chains become hierarchical topic tags (R6): each
+        segment a child of the previous one."""
         from anv.reader.tags import ensure_tag, tag_document
+        parent_id = None
         for catchword in reading.catchwords:
-            tag_id = ensure_tag(db, workspace_id, "topic", catchword)
+            tag_id = ensure_tag(db, workspace_id, "topic", catchword,
+                                parent_id=parent_id)
             tag_document(db, document_id, tag_id, source="headnote",
                          confidence=None)
+            parent_id = tag_id
         for t in ai_tags:
             tag_id = ensure_tag(db, workspace_id, t["facet"],
                                 t["name"].strip())
@@ -171,10 +190,14 @@ class ReaderPipeline:
         db.execute("DELETE FROM citations WHERE from_document_id = ?",
                    (document_id,))
         own = reading.citation
+        own_name = reading.case_name
         for c in reading.citations_in_text:
             cited_citation = c["cited_citation"]
-            # skip the document citing itself (own citation in the header)
+            # skip the document citing itself — own citation OR own case
+            # name echoed in the headnote (R7)
             if own and _same_citation(own, cited_citation):
+                continue
+            if own_name and _same_party(own_name, c["cited_name"]):
                 continue
             matched = _match_in_library(db, workspace_id, c["cited_name"],
                                         cited_citation)
@@ -191,6 +214,15 @@ def _first_headnote_text(reading: Reading) -> str | None:
         if p.section == "headnote" and p.text:
             return p.text[:500]
     return None
+
+
+def _same_party(a: str | None, b: str | None) -> bool:
+    """R7: a cited name that is the document's own case name (same
+    parties, same order — reversed parties are a different case)."""
+    if not a or not b:
+        return False
+    from rapidfuzz import fuzz
+    return fuzz.ratio(a.strip().lower(), b.strip().lower()) >= 92
 
 
 def _same_citation(a: str, b: str) -> bool:

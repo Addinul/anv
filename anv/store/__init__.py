@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS documents (
     sender TEXT,
     received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     status TEXT NOT NULL DEFAULT 'inbox'
-        CHECK (status IN ('inbox','needs_review','processed','indexed')),
+        CHECK (status IN ('inbox','needs_review','processed','indexed',
+                          'needs_ocr')),
     matter_id INTEGER REFERENCES matters(id),
     doc_type TEXT,
     reader_json TEXT,

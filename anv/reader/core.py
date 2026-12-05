@@ -12,6 +12,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
+
+from anv.reader.portal import (  # R46-WIRED
+    catchwords_after_summary as _catchwords_after_summary,
+    cover_party_line as _cover_party_line,
+    looks_like_case_name as _looks_like_case_name,
+    portal_case_name as _portal_case_name,
+    portal_court as _portal_court,
+)
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -300,6 +308,10 @@ def _split_passages(pages: list[str], reading: Reading) -> list[Passage]:
         for line in page.splitlines():
             line = line.rstrip()
             if not line.strip():
+                # blank line = paragraph break (R5-FIX): star-only
+                # judgments split into real paragraphs, not ~12 blocks
+                if current and section in ("judgment", "held"):
+                    flush()
                 continue
             marker = _section_marker(line)
             if marker:
@@ -326,7 +338,11 @@ def _split_passages(pages: list[str], reading: Reading) -> list[Passage]:
             if not line:
                 continue
             para = is_para_marker(line)
-            if para and section in ("judgment",):
+            if para:
+                # a [n] paragraph after the headnote sections means the
+                # judgment body has (re)started (R5-FIX)
+                if section in ("headnote", "bm_summary", "cases_referred"):
+                    section = "judgment"
                 flush()
                 if pending_star:
                     report_page = pending_star[0]
@@ -399,33 +415,10 @@ def _extract_headnote_fields(text: str, reading: Reading) -> None:
     reading.citation, reading.case_name = _find_citation_and_case(text)
 
 
-def _catchwords_after_summary(text: str) -> list[str]:
-    """Catchword lines following the 'Case Summary' header (real MLJ):
-    em-dash chained subject lines. Later lines often repeat the chain with
-    more detail: take the distinct leaf terms."""
-    m = re.search(r"^\s*Case Summary\s*:?\s*$",
-                  text, re.IGNORECASE | re.MULTILINE)
-    if not m:
-        return []
-    words: list[str] = []
-    for line in text[m.end():m.end() + 500].splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        if re.match(r"^(Held|The |(\(|\d)|[A-Z]{2,} \()", line):
-            break            # headnote prose starts
-        parts = [c.strip() for c in re.split(r"[—–]", line)
-                 if c.strip() and len(c.strip()) > 2]
-        if not parts:
-            break
-        for pt in parts:
-            if pt not in words:
-                words.append(pt)
-    # drop the chain roots that are pure prefixes (keep leaves); cap at 6
-    return words[:6]
-
-
 def _find_court(text: str) -> str | None:
+    portal = _portal_court(text)
+    if portal:
+        return portal
     """A standalone court line in the header region (real MLJ: court,
     judge, case number, date on separate lines)."""
     lines = text.splitlines()[:60]
@@ -438,7 +431,11 @@ def _find_court(text: str) -> str | None:
         m = caps_pat.match(line.strip())
         if m:
             court = re.sub(r"\s+", " ", m.group(1)).strip(" |")
-            return court.rstrip("(").strip()
+            # keep a balanced closing paren: 'HIGH COURT (PENANG' →
+            # 'HIGH COURT (PENANG)' (R7)
+            if "(" in court and not court.endswith(")"):
+                court += ")"
+            return court
     return None
 
 
@@ -448,6 +445,7 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
     Portal layout: parties follow 'BETWEEN' with …APPELLANT/…RESPONDENT
     markers; the case name is built from them."""
     portal_case = _portal_case_name(text)
+    cover_party = _cover_party_line(text)
     own = re.search(
         r"([A-Z][^\n]{2,80}?)\s+(?:v\.?|lwn|versus|LAWAN)\s+([A-Z][^\n]{2,80}?)"
         r"\s*((?:\[\d{4}\]\s*(?:\d+\s+)?"
@@ -457,8 +455,10 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
     citation = None
     if own:
         citation = re.sub(r"\s+", " ", own.group(3))
-        if portal_case:
+        if portal_case and _looks_like_case_name(portal_case):
             return citation, portal_case
+        if cover_party:
+            return citation, cover_party
         # the real case line is the one containing this match — take the
         # whole line minus the citation and minus cover-sheet prefixes
         line = text[max(0, text.rfind("\n", 0, own.start()) + 1):
@@ -473,10 +473,12 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
         case_name = re.sub(r"\s+", " ", line).strip(" -,")
         case_name = re.sub(r"^\s*\d+\.\s*", "", case_name)
         return citation, case_name
-    if portal_case:
+    if portal_case and _looks_like_case_name(portal_case):
         # no own citation (portal files have none): the portal case name is
         # the document's own name
         return None, portal_case
+    if cover_party:
+        return None, cover_party
     # last resort: the first 'X v Y' line in the head region (press
     # summaries, no citation): a party line with no citation following
     for line in text.splitlines()[:40]:
@@ -489,85 +491,6 @@ def _find_citation_and_case(text: str) -> tuple[str | None, str | None]:
                 r"\s+", " ",
                 f"{m.group(1).strip()} v {m.group(2).strip()}")
     return None, None
-
-
-def _portal_case_name(text: str) -> str | None:
-    """Parties between 'BETWEEN'/'ANTARA' and 'AND'/'DAN' (court-portal
-    header, §18): the lead party on each side, …ROLE suffixes stripped,
-    matter-blocks and (IC/passport) lines dropped. Also handles the BM
-    'X …PERAYU / LAWAN / Y' shape with no BETWEEN marker."""
-    m = re.search(r"^\s*(?:BETWEEN|ANTARA)\s*$",
-                  text, re.IGNORECASE | re.MULTILINE)
-    if m:
-        block = text[m.end():m.end() + 2000]
-        end = re.search(r"^\s*(?:AND|DAN)\s*$", block,
-                        re.IGNORECASE | re.MULTILINE)
-        if end:
-            return _pair_from_sides(block[:end.start()],
-                                    block[end.end():])
-    # BM shape: 'X …PERAYU' (possibly with (No. K/P: …) lines) / 'LAWAN' /
-    # 'Y …PELAKU/RESPONDEN' — a standalone LAWAN line splits the parties
-    m = re.search(r"^\s*LAWAN\s*$", text,
-                  re.IGNORECASE | re.MULTILINE)
-    if m:
-        before = text[max(0, m.start() - 600):m.start()]
-        after = text[m.end():m.end() + 400]
-        pair = _pair_from_sides(before, after)
-        if pair:
-            return pair
-    # BM same-line: 'PENDAKWA RAYA LAWAN ZHOU QIANG' after the case number
-    m = re.search(
-        r"^\s*([A-Z][A-Za-z .&'()\-]{3,60}?)\s+LAWAN\s+"
-        r"([A-Z][A-Za-z .&'()\-]{3,60}?)\s*$",
-        text, re.MULTILINE)
-    if m:
-        return f"{m.group(1).strip()} v {m.group(2).strip()}"
-    # parties before a standalone AND without BETWEEN (P19 shape):
-    # numbered/role lines right after the application number
-    m = re.search(
-        r"(NO\.?:?\s*[A-Z0-9()\-/]{4,})\s*\n"
-        r"((?:\s*(?:\d+\.\s*)?[A-Z][^\n]*\n){1,3})"
-        r"\s*AND\s*\n"
-        r"\s*([A-Z][^\n]*?(?:…|\.\.\.)[^\n]*)",
-        text)
-    if m:
-        left_lines = m.group(2)
-        right_line = m.group(3)
-        left = _pair_from_sides(left_lines, right_line)
-        if left:
-            return left
-    # 'Summary of X v Y ...' line (press summaries)
-    m = re.search(
-        r"^\s*(?:Summary of|Ringkasan)\s+(.+?)\s*$",
-        text, re.IGNORECASE | re.MULTILINE)
-    if m:
-        name = m.group(1).strip()
-        name = re.split(r"…|\.\.\.", name)[0].strip()
-        return name
-    return None
-
-
-def _pair_from_sides(left: str, right: str) -> str | None:
-    def clean(side: str) -> str | None:
-        lines = [ln.strip() for ln in side.splitlines() if ln.strip()]
-        lines = [re.sub(r"^\d+\.\s*", "", ln) for ln in lines]
-        cleaned = []
-        for ln in lines:
-            if ln.startswith("(") or ln.startswith("["):
-                continue          # passport/IC line, matter block
-            # 'LIM GUAN ENG …  APPELLANT' → keep the party, drop the role
-            ln = re.split(r"…|\.\.\.", ln)[0].strip()
-            if ln and not re.match(r"^(DALAM|IN THE|PERBICARAAN|RAYUAN|"
-                                   r"KES|COURT|MAHKAMAH|ANTARA|BETWEEN|"
-                                   r"NO\.|APPEAL|APPLICATION)\b", ln, re.I):
-                cleaned.append(ln)
-        return cleaned[-1] if cleaned else None
-
-    left_name = clean(left)
-    right_name = clean(right)
-    if not left_name or not right_name:
-        return None
-    return f"{left_name} v {right_name}"
 
 
 def _find_in_text_citations(text: str) -> list[dict]:
