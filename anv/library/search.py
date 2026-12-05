@@ -132,11 +132,18 @@ class Search:
                ) -> list[SearchHit]:
         """Tags first (§16.3, instant), then content. Returns ranked hits
         with the matching snippet and pinpoint."""
-        # tags first (§16.3): tag matches return instantly, no AI call
-        hits = self._tag_search(workspace_id, query, limit)
-        if hits:
-            return hits
-        return self._content_search(workspace_id, query, limit)
+        # tags first (§16.3): tag matches are instant (no AI) and rank
+        # above content hits; content search still runs so a broad tag
+        # doesn't crowd out the real content matches
+        tag_hits = self._tag_search(workspace_id, query, limit)
+        if tag_hits and len(tag_hits) >= limit:
+            return tag_hits
+        content_hits = self._content_search(workspace_id, query, limit)
+        seen_docs = {h.document_id for h in tag_hits}
+        extra = [h for h in content_hits
+                 if h.document_id not in seen_docs]
+        merged = tag_hits + extra
+        return merged[:limit]
 
     def _tag_search(self, workspace_id: str, query: str, limit: int
                     ) -> list[SearchHit]:
@@ -150,6 +157,7 @@ class Search:
                 + " OR ".join("LOWER(t.name) LIKE ?" for _ in terms) + ")",
                 [workspace_id] + [f"%{t}%" for t in terms]).fetchall()
             hits = []
+            seen_docs: set[int] = set()
             for tag in tag_rows:
                 rows = db.execute(
                     "SELECT p.*, d.id AS doc_id, j.case_name, j.citation"
@@ -158,8 +166,12 @@ class Search:
                     " LEFT JOIN judgments j ON j.document_id = d.id"
                     " LEFT JOIN paragraphs p ON p.document_id = d.id"
                     " WHERE dt.tag_id = ? AND d.workspace_id = ?"
-                    " LIMIT 3", (tag["id"], workspace_id)).fetchall()
+                    " AND p.section IN ('judgment', 'held')"
+                    " ORDER BY p.id LIMIT 3", (tag["id"], workspace_id)).fetchall()
                 for r in rows:
+                    if r["doc_id"] in seen_docs:
+                        continue      # one hit per tagged document
+                    seen_docs.add(r["doc_id"])
                     hits.append((tag["name"], r))
         return self._to_hits(hits, score=1.0, source="tag")
 
@@ -211,16 +223,25 @@ class Search:
         with self.store.connect() as db:
             for term in terms:
                 # quoted tokens so user text never becomes FTS syntax
-                tokens = " ".join(f'"{w}"' for w in term.split() if len(w) > 1)
-                if not tokens:
+                words = [w for w in term.split() if len(w) > 2]
+                if not words:
                     continue
-                try:
-                    rows = search_fts_scoped(db, workspace_id, tokens,
-                                             limit=50)
-                except sqlite3.OperationalError:
-                    continue
-                ids.extend(r["id"] for r in rows)
+                queries = []
+                # whole phrase (AND) plus individual content words, so a
+                # BM query still hits English text word-by-word
+                queries.append(" ".join(f'"{w}"' for w in words))
+                queries.extend(f'"{w}"' for w in words)
+                for tokens in queries:
+                    try:
+                        rows = search_fts_scoped(db, workspace_id, tokens,
+                                                 limit=80)
+                    except sqlite3.OperationalError:
+                        continue
+                    ids.extend(r["id"] for r in rows
+                               if r["section"] in self._SEARCHABLE_SECTIONS)
         return ids
+
+    _SEARCHABLE_SECTIONS = ("judgment", "held", "bm_summary", "headnote")
 
     def _vector_candidates(self, workspace_id: str, query: str,
                            terms: list[str]) -> list[int]:
@@ -236,8 +257,9 @@ class Search:
                 "SELECT e.paragraph_id, e.vector FROM embeddings e"
                 " JOIN paragraphs p ON p.id = e.paragraph_id"
                 " JOIN documents d ON d.id = p.document_id"
-                " WHERE d.workspace_id = ?",
-                (workspace_id,)).fetchall()
+                " WHERE d.workspace_id = ? AND p.section IN ("
+                + ",".join("?" * len(self._SEARCHABLE_SECTIONS)) + ")",
+                (workspace_id, *self._SEARCHABLE_SECTIONS)).fetchall()
         scored = [
             (pid, _cosine(query_vec, _unpack_vector(blob)))
             for pid, blob in ((r["paragraph_id"], r["vector"]) for r in rows)

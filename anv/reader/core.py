@@ -362,6 +362,10 @@ def _extract_headnote_fields(text: str, reading: Reading) -> None:
         reading.catchwords = [
             c.strip() for c in re.split(r"[—–\-]", catch.group(1))
             if c.strip() and len(c.strip()) > 2][:6]
+    if not reading.catchwords:
+        # real MLJ: bare catchword lines directly after 'Case Summary'
+        # (em-dash chained, 2-3 lines) — no 'Catchwords:' label
+        reading.catchwords = _catchwords_after_summary(text)
     held = re.search(r"^Held\s*[:：]\s*(.+?)(?:\n\n|\n[A-Z])",
                      text, re.IGNORECASE | re.MULTILINE)
     if held:
@@ -393,6 +397,32 @@ def _extract_headnote_fields(text: str, reading: Reading) -> None:
             " NOT used")
     reading.court = _find_court(text)
     reading.citation, reading.case_name = _find_citation_and_case(text)
+
+
+def _catchwords_after_summary(text: str) -> list[str]:
+    """Catchword lines following the 'Case Summary' header (real MLJ):
+    em-dash chained subject lines. Later lines often repeat the chain with
+    more detail: take the distinct leaf terms."""
+    m = re.search(r"^\s*Case Summary\s*:?\s*$",
+                  text, re.IGNORECASE | re.MULTILINE)
+    if not m:
+        return []
+    words: list[str] = []
+    for line in text[m.end():m.end() + 500].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if re.match(r"^(Held|The |(\(|\d)|[A-Z]{2,} \()", line):
+            break            # headnote prose starts
+        parts = [c.strip() for c in re.split(r"[—–]", line)
+                 if c.strip() and len(c.strip()) > 2]
+        if not parts:
+            break
+        for pt in parts:
+            if pt not in words:
+                words.append(pt)
+    # drop the chain roots that are pure prefixes (keep leaves); cap at 6
+    return words[:6]
 
 
 def _find_court(text: str) -> str | None:

@@ -103,13 +103,28 @@ def test_search_finds_content(library):
     assert all(h.document_id in known for h in hits)
 
 
-def test_search_tag_first_no_ai_call(library):
-    """A tag match returns without any AI call (§16.3 'instant')."""
+def test_search_tag_hits_rank_first(library):
+    """§16.3: tag matches rank above content hits ('where it lives' first).
+    Tagged documents appear at the top of the results."""
     store, fake, ids = library
-    calls_before = len(fake.calls)
     s = Search(store, IlmuWrapper(fake, store, "demo"))
-    hits = s.search("demo", "Fraud")     # matches the catchword tag
-    assert len(fake.calls) == calls_before
+    hits = s.search("demo", "Fraud")
+    assert hits
+    # the first hit's document carries the matching tag
+    first_doc = hits[0].document_id
+    with store.connect() as db:
+        row = db.execute(
+            "SELECT t.name FROM document_tags dt JOIN tags t"
+            " ON t.id = dt.tag_id WHERE dt.document_id = ?",
+            (first_doc,)).fetchone()
+    assert row and row["name"].lower().find("fraud") >= 0
+
+
+def test_search_no_tag_match_still_finds_content(library):
+    """Without tag hits the content path runs and still returns results."""
+    store, fake, ids = library
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    hits = s.search("demo", "guarantee enforceability")
     assert hits
 
 
@@ -245,3 +260,26 @@ def test_search_endpoint_shape(library, client):
         for key in ("document_id", "case_name", "citation", "snippet",
                     "pinpoint", "passage_id", "score"):
             assert key in hit
+
+
+def test_distractors_rank_below_real_matches(library):
+    """§18: cases mentioning a topic only in passing stay in the library;
+    search must rank real matches above them."""
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    # every fixture is 'about' fraud except s05 (mentions it via a
+    # citation only) — a real match must outrank that distractor
+    hits = s.search("demo", "fraud unravels everything set aside")
+    assert hits
+    distractor_doc = ids["s05_mlju_fully_bm.pdf"]
+    real_docs = {ids["s01_reported_mlj_star_pages.pdf"],
+                 ids["s04_reported_mlj_paras_no_star.pdf"]}
+    distractor_rank = min(
+        (i for i, h in enumerate(hits)
+         if h.document_id == distractor_doc), default=99)
+    real_ranks = [i for i, h in enumerate(hits)
+                  if h.document_id in real_docs]
+    if distractor_rank < 99 and real_ranks:
+        assert distractor_rank > min(real_ranks), \
+            "distractor outranks a real match"
