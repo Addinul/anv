@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from anv.api import create_app
+from anv.env import load_env
 from anv.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,6 +14,8 @@ DATA_DIR = ROOT / "data"
 
 def main() -> None:
     import uvicorn
+
+    load_env()   # R1: local dev secrets; Azure app settings always win
 
     DATA_DIR.mkdir(exist_ok=True)
     store = Store(DATA_DIR / "anv.db")
