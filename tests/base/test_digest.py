@@ -1,7 +1,14 @@
-"""Today summary + digests (Claude polish, 7 Dec). Synthetic rows only."""
+"""Today summary + digests (Claude polish, 7 Dec). Synthetic rows only.
+
+The folders are the law-area roll-up (review fix 5): the same folders
+the laptop mirror shows. Roots that match nothing become their own
+folder, so the synthetic "Area Two" root still appears under its own
+name — but a small test law_areas file pins the mapping: "Area One"
+rolls into "Evidence", proving the roll-up really runs."""
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -9,9 +16,23 @@ import pytest
 from fastapi.testclient import TestClient
 
 from anv.digest import build_today, compose, run_digest
+from anv.organiser.areas import reset_cache
 from anv.reader.tags import ensure_tag, tag_document
 
 NOW = datetime(2099, 1, 5, 0, 30, tzinfo=timezone.utc)   # 8:30am MYT
+
+# a tiny law-area map: "Area One" is a keyword of the Evidence folder
+_LAW_AREAS = [{"folder": "Evidence", "match": ["Area One"]}]
+
+
+@pytest.fixture(autouse=True)
+def _law_areas(tmp_path, monkeypatch):
+    path = tmp_path / "law_areas.json"
+    path.write_text(json.dumps(_LAW_AREAS), encoding="utf-8")
+    monkeypatch.setenv("ANV_LAW_AREAS", str(path))
+    reset_cache()
+    yield
+    reset_cache()
 
 
 def _iso(dt):
@@ -83,8 +104,13 @@ def test_build_today_counts_and_scoping(seeded):
     assert [e["title"] for e in t["upcoming"]] == ["Hearing: Maju v Lee"]
     assert t["proposed_events"] == 1
     names = [f["name"] for f in t["folders"]]
-    assert names == ["Area One", "Area Two"]
+    # "Area One" rolled up into the Evidence law-area folder; the
+    # unknown "Area Two" root became its own folder
+    assert names == ["Evidence", "Area Two"]
     assert t["folders"][0]["count"] == 4
+    # each folder card carries the root topic tag ids for its area
+    assert t["folders"][0]["tag_ids"], "folder needs tag_ids to link"
+    assert all(isinstance(i, int) for i in t["folders"][0]["tag_ids"])
     blob = repr(t)
     assert "Private" not in blob and "Real hearing" not in blob
     assert "991231" not in blob and "[IC]" in blob

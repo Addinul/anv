@@ -100,6 +100,108 @@ def _folder_name(case_name: str | None, citation: str | None,
     return _windows_safe(fallback)
 
 
+def topic_context(db, workspace: str) -> dict[int, list[dict]]:
+    """document_id -> [topic entries] where each entry is
+    {'segments': [root, child, ...], 'area': folder, 'tag_id': int}.
+    Computed from the tags + document_tags tables; shared by /areas,
+    /folders and the Today screen's folder roll-up (review fix 5)."""
+    rows = db.execute(
+        "SELECT id, name, parent_id FROM tags"
+        " WHERE workspace_id = ? AND facet = 'topic'",
+        (workspace,)).fetchall()
+    by_id = {r["id"]: r for r in rows}
+
+    def segments_of(row) -> list[str]:
+        names, seen = [], set()
+        while row is not None and row["id"] not in seen:
+            seen.add(row["id"])
+            names.append(row["name"])
+            row = by_id.get(row["parent_id"])
+        return list(reversed(names))
+
+    topics: dict[int, dict] = {}
+    for r in rows:
+        segments = segments_of(r)
+        topics[r["id"]] = {"segments": segments,
+                           "area": law_area_for(segments[0], segments[1:]),
+                           "tag_id": r["id"]}
+    links = db.execute(
+        "SELECT dt.document_id, dt.tag_id FROM document_tags dt"
+        " JOIN documents d ON d.id = dt.document_id"
+        " WHERE d.workspace_id = ? AND d.status IN"
+        " ('processed', 'indexed')"
+        " AND (d.doc_type IS NULL OR d.doc_type != 'unrelated')",
+        (workspace,)).fetchall()
+    by_doc: dict[int, list[dict]] = {}
+    for link in links:
+        entry = topics.get(link["tag_id"])
+        if entry:
+            by_doc.setdefault(link["document_id"], []).append(entry)
+    return by_doc
+
+
+def area_rollup(db, workspace: str) -> list[dict]:
+    """The law-area roll-up shared by GET /{ws}/areas and the Today
+    screen's folders (review fix 5 — one function, never duplicated):
+    [{"area", "count", "subtopics": [{"name", "count"}]}], count desc.
+    Each document counts once per area."""
+    by_doc = topic_context(db, workspace)
+    counts: dict[str, int] = {}
+    subtopics: dict[str, dict[str, int]] = {}
+    for entries in by_doc.values():
+        for area in {e["area"] for e in entries}:
+            counts[area] = counts.get(area, 0) + 1
+        for e in entries:
+            if len(e["segments"]) > 1:
+                child = e["segments"][1]
+                subtopics.setdefault(area, {})
+                subtopics[area][child] = \
+                    subtopics[area].get(child, 0) + 1
+    return [{
+        "area": area,
+        "count": count,
+        "subtopics": sorted(
+            ({"name": name, "count": n}
+             for name, n in subtopics.get(area, {}).items()),
+            key=lambda s: (-s["count"], s["name"])),
+    } for area, count in
+        sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def area_folders(db, workspace: str) -> list[dict]:
+    """The same roll-up as the /areas endpoint but shaped for folder
+    cards (review fix 5): [{"name", "count", "tag_ids": [...root topic
+    tag ids in that area...], "children": [{"tag_id", "name",
+    "count"}]}] — tag_ids let a card link into the library."""
+    by_doc = topic_context(db, workspace)
+    tag_ids: dict[str, set[int]] = {}
+    counts: dict[str, int] = {}
+    children: dict[str, dict[str, dict]] = {}
+    for doc, entries in by_doc.items():
+        for area in {e["area"] for e in entries}:
+            counts[area] = counts.get(area, 0) + 1
+        for e in entries:
+            tag_ids.setdefault(e["area"], set()).add(e["tag_id"])
+            if len(e["segments"]) > 1:
+                child = e["segments"][1]
+                children.setdefault(e["area"], {})
+                bucket = children[e["area"]].setdefault(
+                    child, {"tag_id": e["tag_id"], "name": child,
+                            "count": 0})
+                bucket["count"] += 1
+    out = []
+    for area, count in sorted(counts.items(),
+                              key=lambda kv: (-kv[1], kv[0])):
+        kids = sorted(children.get(area, {}).values(),
+                      key=lambda c: (-c["count"], c["name"]))[:4]
+        out.append({
+            "name": area, "count": count,
+            "tag_ids": sorted(tag_ids.get(area, set())),
+            "children": kids,
+        })
+    return out
+
+
 def make_router(store: Store) -> APIRouter:
     api = APIRouter()
 
@@ -108,43 +210,10 @@ def make_router(store: Store) -> APIRouter:
             raise HTTPException(404, "unknown workspace")
 
     # -- topic context shared by /areas and /folders (Wave 2) ---------------
+    # (the module-level topic_context/area_rollup above; bound here so
+    # route handlers read short)
 
-    def _topic_context(db, workspace: str) -> dict[int, list[dict]]:
-        """document_id -> [topic entries] where each entry is
-        {'segments': [root, child, ...], 'area': folder}. Computed fresh
-        per request from the tags + document_tags tables."""
-        rows = db.execute(
-            "SELECT id, name, parent_id FROM tags"
-            " WHERE workspace_id = ? AND facet = 'topic'",
-            (workspace,)).fetchall()
-        by_id = {r["id"]: r for r in rows}
-
-        def segments_of(row) -> list[str]:
-            names, seen = [], set()
-            while row is not None and row["id"] not in seen:
-                seen.add(row["id"])
-                names.append(row["name"])
-                row = by_id.get(row["parent_id"])
-            return list(reversed(names))
-
-        topics: dict[int, dict] = {}
-        for r in rows:
-            segments = segments_of(r)
-            topics[r["id"]] = {"segments": segments,
-                               "area": law_area_for(segments[0], segments[1:])}
-        links = db.execute(
-            "SELECT dt.document_id, dt.tag_id FROM document_tags dt"
-            " JOIN documents d ON d.id = dt.document_id"
-            " WHERE d.workspace_id = ? AND d.status IN"
-            " ('processed', 'indexed')"
-            " AND (d.doc_type IS NULL OR d.doc_type != 'unrelated')",
-            (workspace,)).fetchall()
-        by_doc: dict[int, list[dict]] = {}
-        for link in links:
-            entry = topics.get(link["tag_id"])
-            if entry:
-                by_doc.setdefault(link["document_id"], []).append(entry)
-        return by_doc
+    _topic_context = topic_context
 
     @api.get("/{workspace}/areas")
     def areas(workspace: str):
@@ -154,27 +223,7 @@ def make_router(store: Store) -> APIRouter:
         folder cards."""
         _check(workspace)
         with store.connect() as db:
-            by_doc = _topic_context(db, workspace)
-        counts: dict[str, int] = {}
-        subtopics: dict[str, dict[str, int]] = {}
-        for entries in by_doc.values():
-            for area in {e["area"] for e in entries}:
-                counts[area] = counts.get(area, 0) + 1
-            for e in entries:
-                if len(e["segments"]) > 1:
-                    child = e["segments"][1]
-                    subtopics.setdefault(area, {})
-                    subtopics[area][child] = \
-                        subtopics[area].get(child, 0) + 1
-        return [{
-            "area": area,
-            "count": count,
-            "subtopics": sorted(
-                ({"name": name, "count": n}
-                 for name, n in subtopics.get(area, {}).items()),
-                key=lambda s: (-s["count"], s["name"])),
-        } for area, count in
-            sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+            return area_rollup(db, workspace)
 
     @api.get("/{workspace}/folders")
     def folders(workspace: str):

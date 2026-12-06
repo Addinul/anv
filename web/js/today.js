@@ -104,7 +104,7 @@ export async function renderToday(screen) {
 
   const folders = t.folders.length
     ? t.folders.map((f) => `
-        <a class="folder" href="#/library?tag=${Number(f.tag_id)}">
+        <a class="folder" href="#/library?tag=${Number(f.tag_ids[0])}">
           <span class="folder-icon" aria-hidden="true"></span>
           <span class="folder-name">${esc(f.name)}</span>
           <span class="folder-count">${plural(f.count, "file", "files")}</span>

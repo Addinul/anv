@@ -56,32 +56,18 @@ def last_digest_at(db, workspace_id: str) -> datetime | None:
 
 
 def _folders(db, workspace_id: str) -> list[dict]:
-    """Top-level topic tags as folders, each with its biggest sub-topics.
-    Documents are tagged at every level of a topic path, so a root tag's
-    own count is the number of documents in that folder."""
-    rows = db.execute(
-        "SELECT t.id, t.name, t.parent_id,"
-        " (SELECT COUNT(*) FROM document_tags dt JOIN documents d"
-        "   ON d.id = dt.document_id WHERE dt.tag_id = t.id"
-        "   AND d.workspace_id = ?"
-        "   AND d.status IN ('processed','indexed')) AS n"
-        " FROM tags t WHERE t.workspace_id = ? AND t.facet = 'topic'",
-        (workspace_id, workspace_id)).fetchall()
-    roots = [r for r in rows if r["parent_id"] is None and r["n"] > 0]
-    children: dict[int, list] = {}
-    for r in rows:
-        if r["parent_id"] is not None and r["n"] > 0:
-            children.setdefault(r["parent_id"], []).append(r)
-    out = []
-    for r in sorted(roots, key=lambda r: (-r["n"], r["name"])):
-        kids = sorted(children.get(r["id"], []),
-                      key=lambda c: (-c["n"], c["name"]))[:4]
-        out.append({
-            "tag_id": r["id"], "name": mask_ids(r["name"]), "count": r["n"],
-            "children": [{"tag_id": c["id"], "name": mask_ids(c["name"]),
-                          "count": c["n"]} for c in kids],
-        })
-    return out
+    """The law-area folders — the SAME roll-up the laptop mirror and the
+    /areas endpoint show (review fix 5: one shared function in
+    anv/organiser, never duplicated). Each folder card carries the root
+    topic tag ids of its area so it can link into the library."""
+    from anv.organiser.routes import area_folders
+    from anv.reader.core import mask_ids as _mask
+    folders = area_folders(db, workspace_id)
+    for f in folders:
+        f["name"] = _mask(f["name"])
+        for c in f["children"]:
+            c["name"] = _mask(c["name"])
+    return folders
 
 
 def _events(db, workspace_id: str, now: datetime) -> tuple[list, int]:
