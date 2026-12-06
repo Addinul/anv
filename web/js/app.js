@@ -73,16 +73,58 @@ function escapeHtml(s) {
               '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// the demo workspace opens straight into Research; the real workspace
-// shows the landing (sign-in) view first (§16.2)
-if (WS === "demo") {
+// Boot (Claude clean-up, 6 Dec). The demo opens straight into Research;
+// the owner's workspace needs a session. Before this fix the sign-in form
+// was unreachable (demo skipped the landing; the sidebar button was hidden
+// and unwired) and a successful sign-in reloaded back to the landing.
+// /api/real/inbox answers 503 (owner workspace not configured), 401 (not
+// signed in) or 200 (signed in).
+const toggle = document.getElementById("ws-toggle");
+
+function startApp() {
   if (!location.hash) location.hash = "#/research";
   window.addEventListener("hashchange", route);
   route();
-} else {
-  renderLanding(screen, () => {
-    location.hash = "#/research";
-    window.addEventListener("hashchange", route);
-    route();
-  });
 }
+
+function useWorkspace(ws) {
+  localStorage.setItem("anv_ws", ws);
+  location.hash = "#/research";
+  location.reload();
+}
+
+async function boot() {
+  const status = await fetch("/api/real/inbox", { credentials: "same-origin" })
+    .then((r) => r.status).catch(() => 0);
+  const configured = status === 200 || status === 401;
+
+  if (WS === "real") {
+    if (status === 200) {
+      toggle.textContent = "Sign out";
+      toggle.hidden = false;
+      toggle.onclick = async () => {
+        await fetch("/api/real/logout", { method: "POST" }).catch(() => {});
+        useWorkspace("demo");
+      };
+      startApp();
+    } else if (configured) {
+      // session expired or never made: sign in again, or go to the demo
+      renderLanding(screen, () => useWorkspace("demo"));
+    } else {
+      useWorkspace("demo");
+    }
+    return;
+  }
+
+  if (configured) {
+    toggle.textContent = status === 200 ? "My workspace" : "Sign in";
+    toggle.hidden = false;
+    toggle.onclick = () => {
+      if (status === 200) useWorkspace("real");
+      else renderLanding(screen, () => useWorkspace("demo"));
+    };
+  }
+  startApp();
+}
+
+boot();
