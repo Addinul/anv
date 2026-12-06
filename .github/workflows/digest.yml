@@ -1,0 +1,44 @@
+name: digest
+
+# Claude polish: the three daily digests, before clock-in, lunch and clock-out.
+# Scheduled for 8:15 / 12:15 / 17:15 MYT because GitHub often starts
+# scheduled runs a few minutes late; they land around 8:30 / 12:30 / 17:30.
+# (00:15 / 04:15 / 09:15 UTC), Monday to Saturday. A scheduled call from
+# GitHub works even if the web app has been idle. Needs two repository
+# secrets: ANV_URL (https://anv-app.azurewebsites.net) and CRON_SECRET
+# (the same value as the CRON_SECRET app setting).
+on:
+  schedule:
+    - cron: '15 0 * * 1-6'
+    - cron: '15 4 * * 1-6'
+    - cron: '15 9 * * 1-6'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: morning, lunch or evening
+        default: morning
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pick the slot
+        id: slot
+        run: |
+          if [ -n "${{ github.event.inputs.slot }}" ]; then
+            echo "slot=${{ github.event.inputs.slot }}" >> "$GITHUB_OUTPUT"
+          else
+            case "$(date -u +%H)" in
+              00) echo "slot=morning" >> "$GITHUB_OUTPUT" ;;
+              04) echo "slot=lunch" >> "$GITHUB_OUTPUT" ;;
+              *)  echo "slot=evening" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+      - name: Send the digest
+        env:
+          ANV_URL: ${{ secrets.ANV_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "X-Cron-Secret: $CRON_SECRET" \
+            "$ANV_URL/cron/digest/${{ steps.slot.outputs.slot }}"
