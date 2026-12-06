@@ -38,10 +38,15 @@ def make_router(store: Store) -> APIRouter:
                 content={"detail": FRIENDLY_PAUSED_MESSAGE,
                          "reason": exc.reason})
 
+        # Claude clean-up: report the status the pipeline stored (a scan
+        # is 'needs_ocr', not 'processed')
+        with store.connect() as db:
+            row = db.execute(
+                "SELECT status FROM documents WHERE id = ? AND"
+                " workspace_id = ?", (document_id, workspace)).fetchone()
         return {
             "document_id": document_id,
-            "status": "processed" if not reading.suspicious_instructions
-                      else "needs_review",
+            "status": row["status"] if row else "processed",
             "layout": reading.layout,
             "case_name": reading.case_name,
             "citation": reading.citation,

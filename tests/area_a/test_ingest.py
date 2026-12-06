@@ -121,3 +121,15 @@ def test_audit_logged_for_upload(client, tmp_path, store):
         rows = db.execute(
             "SELECT actor, action, target FROM audit").fetchall()
     assert any(r["action"] == "inbox.upload" for r in rows)
+
+
+def test_read_reports_the_stored_status(client, tmp_path, monkeypatch):
+    """Claude clean-up: the read route returns the status the pipeline
+    stored. A blank (scanned-like) PDF is 'needs_ocr', not 'processed';
+    no AI call happens for it."""
+    monkeypatch.setenv("ILMU_API_KEY", "test-key-not-used")
+    data = _tiny_pdf(tmp_path)
+    doc_id = _upload(client, "demo", "scan.pdf", data).json()[0]["document_id"]
+    r = client.post(f"/api/demo/documents/{doc_id}/read")
+    assert r.status_code == 200
+    assert r.json()["status"] == "needs_ocr"
