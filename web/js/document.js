@@ -47,16 +47,13 @@ export async function renderCard(screen, id) {
       <div class="card">
         <h3>Cited in your library</h3>
         ${card.cites.map((c) => `
-          <div class="meta clickable"
-               style="cursor:pointer"
-               onclick="location.hash='#/doc/${c.document_id}'">
-            ${esc(c.case_name)} ${esc(c.citation || "")}</div>`).join("")
+          <a class="meta clickable" href="#/doc/${c.document_id}">
+            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")
           || '<span class="meta">—</span>'}
         <h3 style="margin-top:12px">Cited by (in your library)</h3>
         ${card.cited_by.map((c) => `
-          <div class="meta" style="cursor:pointer"
-               onclick="location.hash='#/doc/${c.document_id}'">
-            ${esc(c.case_name)} ${esc(c.citation || "")}</div>`).join("")
+          <a class="meta clickable" href="#/doc/${c.document_id}">
+            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")
           || '<span class="meta">—</span>'}
       </div>
 

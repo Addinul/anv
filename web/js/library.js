@@ -119,7 +119,7 @@ function renderDocs(el, docs, screen) {
     return;
   }
   el.innerHTML = docs.map((d) => `
-    <div class="card clickable" onclick="location.hash='#/doc/${d.document_id}'">
+    <a class="card clickable" href="#/doc/${d.document_id}">
       <h3>${esc(d.case_name || "")}</h3>
       <div class="meta">${esc([d.court, d.decision_date].filter(Boolean).join(" · "))}</div>
       ${d.summary ? `<div class="meta">${esc(d.summary)}</div>` : ""}
@@ -127,7 +127,7 @@ function renderDocs(el, docs, screen) {
         ? `<div class="card-tags">${d.topics.map((t) =>
             `<span class="srcchip">${esc(t)}</span>`).join("")}</div>`
         : ""}
-    </div>`).join("");
+    </a>`).join("");
 }
 
 export async function renderTagView(screen, tagId) {
@@ -144,10 +144,10 @@ export async function renderTagView(screen, tagId) {
       return;
     }
     docs.innerHTML = data.documents.map((d) => `
-      <div class="card clickable" onclick="location.hash='#/doc/${d.document_id}'">
+      <a class="card clickable" href="#/doc/${d.document_id}">
         <h3>${esc(d.case_name || d.original_name)}</h3>
         <div class="meta">${esc(d.citation || "")}</div>
-      </div>`).join("");
+      </a>`).join("");
   } catch (err) {
     screen.querySelector("#docs").innerHTML =
       `<div class="error">${esc(err.message)}</div>`;

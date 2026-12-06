@@ -63,13 +63,19 @@ function parseHash() {
 function setActiveNav() {
   const h = location.hash || "#/today";
   for (const a of nav.querySelectorAll("a")) {
-    a.classList.toggle("active", h.startsWith(a.getAttribute("href")));
+    const on = h.startsWith(a.getAttribute("href"));
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   }
   // phone tabs: the three Today sub-pages keep the Today tab marked
   const sub = Object.keys(SUB_PAGES).find((p) => h.startsWith(p));
   const activeTab = sub ? "today" : h.slice(1).split(/[/?]/)[1] || "today";
   for (const a of document.querySelectorAll("#tabbar a")) {
-    a.classList.toggle("active", a.dataset.tab === activeTab);
+    const on = a.dataset.tab === activeTab;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   }
   // phone top bar: back arrow + title on sub-pages, "ANV" otherwise
   if (sub) {
