@@ -103,6 +103,10 @@ R15 whole-name tag search; R17 page-number passages and scans by text per page; 
 README; credit line; `Cache-Control: no-cache` on the app shell; Library filter fold + canonical court
 on cards; panel dash. Final demo seed: 30 docs (25 read, 5 scans), 36 topics, 14 court tags, RM0.077.
 
+**Final demo uploaded and verified live 6 Dec ~12:35:** 25 judgments + 5 scans, 81 tags (was 156),
+27 AI calls / RM0.077 in the panel, host "Malaysia West", search and PDFs OK. **From now on `anv.db` on
+the server is never replaced** — the real workspace may hold the lawyer's files. Fixes ship as code only.
+
 **Not fixed — needs a feature, not a clean-up (ILMUcode, if budget):** per-document AI topics do not
 converge (4 prompt variants tried 6 Dec: synonyms such as "Refusal of Bail"/"Denial of Bail", or vague
 issues). Fix = one consolidation call after tagging: send all topic paths with counts, get back a
