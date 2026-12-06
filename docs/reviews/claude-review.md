@@ -78,7 +78,8 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 ## Open items
 
 Found 6 Dec ~10:00 in a local dress rehearsal: demo seeded into a fresh DB (30 docs, 2,708 passages,
-RM0.08), served by `anv.asgi` exactly as on Azure. Fix order: R14, R15, R16, then R17.
+RM0.08), served by `anv.asgi` exactly as on Azure. **Fix order: R14, R19, R20, R15, R16, R18, R17 —
+before any Wave 2 work.**
 
 - **R14 — MAJOR — OPEN. Research brief sources have `document_id: null`, so every "Show me" chip
   breaks.** `anv/library/card.py` `_load_passages` selects `p.id, p.text, …` but not `p.document_id`;
@@ -106,6 +107,39 @@ RM0.08), served by `anv.asgi` exactly as on Azure. Fix order: R14, R15, R16, the
   numbers) and 328 are ≤ 40. Drop passages that are only a page number when splitting. Separately,
   scanned S1–S3 are now `processed` with 9–14 passages (header text only) instead of `needs_ocr`;
   treat a file whose text layer covers under ~1 page as `needs_ocr`. Needs a reseed after the fix.
+
+- **R19 — MAJOR — OPEN. Tags are not usable as folders.** Demo seed: 156 tags for 30 judgments, 137
+  of them used by one file only. Topic: 37 tags, 36 singletons, flat, mixed language and case
+  ("Criminal Law" + "criminal law" + "Jenayah"; "Kanun Tatacara Jenayah"), document furniture as topics
+  ("eFILING", "Serial Number", "Bahasa", "Document Verification"), and "Bail Applications" on 1 file
+  although ~16 are bail judgments. Court: 22 tags for ~6 real courts (BM/English/caps variants). Case:
+  case numbers and e-filing serials stored as case names; a court stored as a judge. Cause: each document
+  is AI-tagged alone, never sees the tags that already exist, and nothing validates or merges names.
+  Done when:
+  1. **Reuse first.** The tag prompt receives the workspace's existing topic paths and must reuse one
+     when it fits; a new topic is English, Title Case, a parent › child path (split "/" or "›" into
+     parent tags), at most 2 paths per file; a BM term is kept as a search alias, not a second tag.
+  2. **Case-insensitive identity.** `ensure_tag` matches on facet + parent + case-folded, trimmed name.
+  3. **Courts canonical.** One fixed map of the Malaysian court hierarchy (Federal Court / Mahkamah
+     Persekutuan, Court of Appeal / Mahkamah Rayuan, High Court / Mahkamah Tinggi, Sessions Court /
+     Mahkamah Sesyen, Magistrates' Court / Mahkamah Majistret; Sabah & Sarawak / Malaya as given):
+     court tag = level, place = child tag ("High Court › Temerloh"). This is the court system, not an
+     area of law, so §16.7 allows it.
+  4. **Validate facets.** `case` comes from the reader's case name only (no AI case tags); reject
+     anything without letters-and-spaces, any case number or serial; `judge` never contains
+     "court"/"mahkamah"; drop the AI `person` facet (accused persons' names are not folders).
+  5. **No furniture.** The tagger never sees e-filing footer text, and a stop list rejects
+     eFILING / serial / page / language-name topics.
+  6. A test seeds 3 fictional docs whose AI responses use variant spellings and checks they land on one
+     topic and one court tag. Re-seed the demo after this (the user re-uploads; ~10 min).
+
+- **R20 — MAJOR — OPEN. Library screen is a tag dump, not a library.** `web/js/library.js` renders
+  every facet and every tag as chips; with R19 data it reads like a file explorer with worse names.
+  Done when: Library opens on a **list of judgments** (case name, court, date, 2 topic chips, one-line
+  summary; newest first) with a search box and a filter bar of **Topic (collapsible tree), Court,
+  Year, Language** only; choosing filters narrows the list (AND) with counts; case / statute / judge
+  tags show on the file card and are searchable, not listed as folders; works at iPhone width (filters
+  open as a sheet). No topic name in code (§16.7).
 
 - **R18 — MINOR (docs) — OPEN. Git Bash mangled `ANV_DATA_DIR`.** On Azure it read
   `C:/Program Files/Git/home/data` (MSYS path conversion when set via `az` from Git Bash), so the app
