@@ -215,7 +215,7 @@ export async function renderToday(screen) {
       <form class="askbar" id="ask">
         <label class="asklabel" for="askq">Find the pattern</label>
         <input id="askq" type="search" autocomplete="off"
-               placeholder="e.g. what decides the amount of bail?">
+               placeholder="e.g. cases on setting aside a default judgment">
         <button class="btn primary" type="submit">Ask</button>
       </form>
       ${ideas.length ? `<div class="ideas"><span class="quiet">Try</span>
