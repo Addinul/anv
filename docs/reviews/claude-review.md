@@ -77,6 +77,15 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
+### Who does what from 6 Dec ~11:30 (user's decision)
+
+ILMUcode budget is nearly spent (R14 + R19 cost 87.7M real tokens). **ILMUcode does the substantial
+work only: R20 (Library screen), then the "Runs on ILMU" panel, then the .docx outline if budget
+remains.** **Claude does the clean-ups later** (R19b, R15, R16, R17, R18) in commits labelled
+"Claude clean-up: …" with the Claude co-author line, and updates the README's "ILMUcode wrote all the
+code" sentence to say so (terms §8.2: built using ILMUcode, other tools allowed). ILMUcode: skip those
+items. Client-file tagging and all extras are cut.
+
 ### Lean plan (6 Dec, ILMUcode token budget is low) — do ONLY these three, one fresh chat each
 
 Do not re-read the spec or explore; everything needed is here. Run the touched test files while working
