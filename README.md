@@ -96,6 +96,21 @@ The dev database is `data/anv.db` (git-ignored). Owner password hash for
 deployment: `python -m anv.auth hash` (paste the output into the
 `OWNER_PASSWORD_HASH` app setting).
 
+## Agenda: hearings and appointments to Google Calendar
+
+Hearing notices, appointment letters and client meeting letters are
+recognised on upload (one mini model call classifies the document); the
+dates in them land in the Agenda screen as **proposed** events. Approve
+one and it becomes **confirmed** — then either press "Add to Google
+Calendar" on the event card, or subscribe once in Google Calendar
+(Other calendars → From URL) to the workspace feed at
+`/feeds/<CALENDAR_FEED_TOKEN_...>.ics`, which carries every confirmed
+event with its summary and a link back to the file. Set
+`CALENDAR_FEED_TOKEN_REAL` and `CALENDAR_FEED_TOKEN_DEMO` (any long
+random string) in App Service settings. Documents that are not legal
+work (receipts, newsletters) are flagged "not a legal document" and
+skipped.
+
 ## Folder sync on your laptop
 
 The web app is the display; `scripts/anv_sync.py` mirrors the same

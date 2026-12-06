@@ -1,0 +1,159 @@
+/* Agenda screen (Wave 2): proposed events waiting for his OK, and the
+   confirmed ones coming up — each with an Add-to-Google button and the
+   subscribable .ics feed URL. Vanilla JS, styles inline (anv.css is
+   owned by the restyling branch). */
+
+import { api, WS } from "./api.js";
+
+export async function renderAgenda(screen) {
+  screen.innerHTML = `
+    <h1>Agenda</h1>
+    <p class="sub">Dates ANV reads out of hearing notices, appointments
+      and client letters.</p>
+    <div id="proposal-list"></div>
+    <h2 style="font-size:1.05em; margin:18px 0 6px;">Coming up</h2>
+    <p class="sub" id="upcoming-sub" style="margin:0 0 8px;"></p>
+    <div id="upcoming-list"></div>
+    <div id="feed-box" class="card" style="margin-top:18px;
+        background:#f8fafc;"></div>`;
+
+  const proposalList = screen.querySelector("#proposal-list");
+  const upcomingList = screen.querySelector("#upcoming-list");
+  const feedBox = screen.querySelector("#feed-box");
+
+  try {
+    const [proposed, confirmed] = await Promise.all([
+      api("/events?status=proposed"),
+      api("/events?status=confirmed"),
+    ]);
+    renderProposed(proposalList, proposed);
+    renderUpcoming(upcomingList, confirmed,
+                   screen.querySelector("#upcoming-sub"));
+    renderFeed(feedBox);
+  } catch (err) {
+    proposalList.innerHTML =
+      `<div class="error">${esc(err.message)}</div>`;
+  }
+}
+
+function renderProposed(el, events) {
+  if (!events.length) {
+    el.innerHTML = `<div class="empty">Nothing needs your OK right
+      now.</div>`;
+    return;
+  }
+  el.innerHTML = `<h2 style="font-size:1.05em; margin:18px 0 6px;">
+      Needs your OK</h2>`;
+  for (const e of events) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <h3>${esc(e.title)}</h3>
+      <div class="meta">${esc(whenLabel(e))}${e.location
+        ? " · " + esc(e.location) : ""}</div>
+      ${e.summary ? `<div class="meta">${esc(e.summary)}</div>` : ""}
+      ${e.source_document_id
+        ? `<div class="meta"><a href="#/doc/${Number(e.source_document_id)}">
+            open the file</a></div>` : ""}
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn primary" data-act="confirm">Approve</button>
+        <button class="btn" data-act="remove">Not an event</button>
+      </div>`;
+    card.querySelector('[data-act="confirm"]').onclick = async () => {
+      await act(card, e, "confirm");
+    };
+    card.querySelector('[data-act="remove"]').onclick = async () => {
+      await act(card, e, "remove");
+    };
+    el.appendChild(card);
+  }
+}
+
+async function act(card, event, action) {
+  const buttons = card.querySelectorAll("button");
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    await api(`/events/${Number(event.id)}/${action}`,
+              { method: "POST" });
+    card.remove();
+  } catch (err) {
+    buttons.forEach((b) => (b.disabled = false));
+    card.insertAdjacentHTML("beforeend",
+      `<div class="error">${esc(err.message)}</div>`);
+  }
+}
+
+function renderUpcoming(el, events, sub) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() + 30);
+  const soon = events.filter((e) => {
+    const d = new Date(e.starts_at);
+    return !isNaN(d) && d >= new Date() && d <= cutoff;
+  });
+  if (sub) {
+    sub.textContent = soon.length
+      ? `Next 30 days · ${soon.length} confirmed`
+      : "Next 30 days";
+  }
+  if (!soon.length) {
+    el.innerHTML = `<div class="empty">No confirmed events in the next
+      30 days.</div>`;
+    return;
+  }
+  for (const e of soon) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <h3>${esc(e.title)}</h3>
+      <div class="meta">${esc(whenLabel(e))}${e.location
+        ? " · " + esc(e.location) : ""}</div>
+      ${e.summary ? `<div class="meta">${esc(e.summary)}</div>` : ""}
+      ${e.source_document_id
+        ? `<div class="meta"><a href="#/doc/${Number(e.source_document_id)}">
+            open the file</a></div>` : ""}
+      ${e.google_url ? `<a class="btn" style="display:inline-block;
+          margin-top:8px; text-decoration:none;"
+          href="${esc(e.google_url)}" target="_blank" rel="noopener">
+          Add to Google Calendar</a>` : ""}`;
+    el.appendChild(card);
+  }
+}
+
+function renderFeed(el) {
+  const feedPath = window.location.origin === "https://anv-app.azurewebsites.net"
+    ? `/feeds/…your ${WS} feed token….ics`
+    : `/feeds/<set CALENDAR_FEED_TOKEN_${WS === "real" ? "REAL" : "DEMO"}>.ics`;
+  el.innerHTML = `
+    <h3 style="margin:0 0 4px;">Subscribe in Google Calendar</h3>
+    <div class="meta">In Google Calendar open <b>Other calendars →
+      From URL</b> and paste this address. Google refreshes subscribed
+      calendars every few hours.</div>
+    <code style="display:block; margin-top:6px; padding:6px 8px;
+        background:#fff; border:1px solid #e2e8f0; border-radius:6px;
+        font-size:0.85em; word-break:break-all;">${esc(feedPath)}</code>`;
+}
+
+function whenLabel(e) {
+  const d = new Date(e.starts_at);
+  if (isNaN(d)) return String(e.starts_at || "");
+  const date = d.toLocaleDateString(undefined,
+    { weekday: "short", day: "numeric", month: "short",
+      year: "numeric" });
+  const time = d.toLocaleTimeString(undefined,
+    { hour: "numeric", minute: "2-digit" });
+  let label = `${date} · ${time}`;
+  if (e.ends_at) {
+    const end = new Date(e.ends_at);
+    if (!isNaN(end)) {
+      label += `–${end.toLocaleTimeString(undefined,
+        { hour: "numeric", minute: "2-digit" })}`;
+    }
+  }
+  return label;
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;" }[c]));
+}

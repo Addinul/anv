@@ -42,8 +42,13 @@ def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
     app.include_router(make_reader_router(store), prefix="/api")
     app.include_router(make_organiser_router(store), prefix="/api")
     app.include_router(make_library_router(store, ilmu_client_factory),
-                        prefix="/api")
+                       prefix="/api")
     app.include_router(make_ilmu_router(store), prefix="/api")
+    # Wave 2: /api/{ws}/events + the .ics feed at /feeds/{token}.ics
+    # (the feed mounts at the root so Google can fetch it with no
+    # session cookie; the workspace guard only matches /api/ paths)
+    from anv.calendar import register as register_calendar
+    register_calendar(app, store)
     app.include_router(demo_router, prefix="/api")
 
     @app.middleware("http")

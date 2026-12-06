@@ -1,6 +1,7 @@
 /* ANV app: hash router + screen mounting. Vanilla JS, no build step. */
 
 import { api, WS } from "./api.js";
+import { renderAgenda } from "./agenda.js";
 import { renderInbox } from "./inbox.js";
 import { renderLibrary, renderTagView } from "./library.js";
 import { renderResearch, renderBrief } from "./research.js";
@@ -21,6 +22,7 @@ const routes = [
   { hash: "#/library/tag/:id", render: (id) => renderTagView(screen, id) },
   { hash: "#/research", render: (rest) => renderResearch(screen, rest) },
   { hash: "#/ilmu", render: () => renderIlmu(screen) },
+  { hash: "#/agenda", render: () => renderAgenda(screen) },
   { hash: "#/doc/:id", render: (id) => renderCard(screen, id) },
   { hash: "#/doc/:id/passages", render: (id, focus) =>
       renderViewer(screen, id, focus) },
