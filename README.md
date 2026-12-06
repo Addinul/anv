@@ -10,8 +10,9 @@ invented.
 - **Design spec:** [`docs/superpowers/specs/2026-12-05-anv-design.md`](docs/superpowers/specs/2026-12-05-anv-design.md)
 - **How it was built:** ILMUcode wrote the product's code (see the commit
   history and `BUILD_LOG.md`). Claude wrote the spec and the review queue
-  (`docs/reviews/claude-review.md`), and after review made small clean-ups
-  and visual polish when the team's ILMUcode budget ran low. Every one of
+  (`docs/reviews/claude-review.md`), and on 6 Dec, when the team's ILMUcode
+  budget ran low, made review fixes (tagging, search ranking, reader edge
+  cases, a server cache header) and visual polish itself. Every one of
   those commits starts "Claude clean-up:" or "Claude polish:" and carries
   Claude as co-author. Every AI call runs on ILMU models, in Malaysia, with
   the no-capture header on every request.
