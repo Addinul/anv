@@ -9,15 +9,32 @@ import { renderCard, renderViewer } from "./document.js";
 import { renderLanding } from "./landing.js";
 import { renderIlmu } from "./ilmu.js";
 import { renderToday } from "./today.js";
+import { renderNewPage } from "./new.js";
+import { renderFoldersPage } from "./folders.js";
+import { renderUpdatePage } from "./update.js";
+import { loader } from "./loading.js";
 
 const screen = document.getElementById("screen");
 const nav = document.getElementById("nav");
 const wsLabel = document.getElementById("workspace-label");
+const phoneTitle = document.getElementById("phone-title");
+const phoneStatus = document.getElementById("phone-status");
 
 wsLabel.textContent = WS;
 
+/* Sub-pages of Today (New / Folders / Update) show a back arrow and the
+   page title in the phone bar; every other screen shows "ANV". */
+const SUB_PAGES = {
+  "#/new": "New",
+  "#/folders": "Folders",
+  "#/update": "Update",
+};
+
 const routes = [
   { hash: "#/today", render: () => renderToday(screen) },
+  { hash: "#/new", render: () => renderNewPage(screen) },
+  { hash: "#/folders", render: () => renderFoldersPage(screen) },
+  { hash: "#/update", render: () => renderUpdatePage(screen) },
   { hash: "#/inbox", render: () => renderInbox(screen) },
   { hash: "#/library", render: (id, focus, params) =>
       renderLibrary(screen, params) },
@@ -48,6 +65,27 @@ function setActiveNav() {
   for (const a of nav.querySelectorAll("a")) {
     a.classList.toggle("active", h.startsWith(a.getAttribute("href")));
   }
+  // phone tabs: the three Today sub-pages keep the Today tab marked
+  const sub = Object.keys(SUB_PAGES).find((p) => h.startsWith(p));
+  const activeTab = sub ? "today" : h.slice(1).split(/[/?]/)[1] || "today";
+  for (const a of document.querySelectorAll("#tabbar a")) {
+    a.classList.toggle("active", a.dataset.tab === activeTab);
+  }
+  // phone top bar: back arrow + title on sub-pages, "ANV" otherwise
+  if (sub) {
+    phoneTitle.innerHTML =
+      '<button class="ib" id="phone-back" aria-label="Back to Today">'
+      + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"'
+      + ' stroke="currentColor" stroke-width="2" stroke-linecap="round"'
+      + ' aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>'
+      + `</button><span class="ptitle">${SUB_PAGES[sub]}</span>`;
+    document.getElementById("phone-back").onclick = () => {
+      location.hash = "#/today";
+    };
+    phoneStatus.hidden = true;
+  } else {
+    phoneTitle.textContent = "ANV";
+  }
 }
 
 async function route() {
@@ -58,7 +96,7 @@ async function route() {
     return;
   }
   const { route: r, m, params } = parsed;
-  screen.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  screen.innerHTML = `<div class="empty">${loader("Opening…")}</div>`;
   try {
     if (r.hash === "#/research" && params.get("q")) {
       await renderBrief(screen, params.get("q"));
@@ -70,6 +108,8 @@ async function route() {
       `<div class="empty error">${escapeHtml(err.message)}</div>`;
   }
 }
+
+// Exposed for today.js: the quill + "Catching up…" while Today loads
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g,

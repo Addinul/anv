@@ -370,7 +370,12 @@ body {
   .phone-bar { display: flex; align-items: center; gap: 8px;
     min-height: 56px; padding: 0 8px; border-bottom: 1px solid var(--line);
     background: var(--bg-raised); position: sticky; top: 0; z-index: 5; }
-  .phone-bar .brand-mark { font-size: 19px; letter-spacing: .04em; }
+  .phone-bar .brand-mark { font: 600 19px var(--serif); color: var(--accent);
+    letter-spacing: .04em; display: flex; align-items: center; gap: 2px; }
+  .phone-bar .ib { width: 44px; height: 44px; border: 0; background: none;
+    border-radius: 10px; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; color: var(--fg); }
+  .phone-bar .ptitle { font: inherit; letter-spacing: normal; }
   .phone-bar .sub { flex: 1; }
   .phone-bar .phone-status { display: flex; align-items: center; gap: 6px;
     font-size: 12.5px; color: var(--muted); margin-left: auto;
