@@ -6,6 +6,7 @@ import { renderLibrary, renderTagView } from "./library.js";
 import { renderResearch, renderBrief } from "./research.js";
 import { renderCard, renderViewer } from "./document.js";
 import { renderLanding } from "./landing.js";
+import { renderIlmu } from "./ilmu.js";
 
 const screen = document.getElementById("screen");
 const nav = document.getElementById("nav");
@@ -19,6 +20,7 @@ const routes = [
       renderLibrary(screen, params) },
   { hash: "#/library/tag/:id", render: (id) => renderTagView(screen, id) },
   { hash: "#/research", render: (rest) => renderResearch(screen, rest) },
+  { hash: "#/ilmu", render: () => renderIlmu(screen) },
   { hash: "#/doc/:id", render: (id) => renderCard(screen, id) },
   { hash: "#/doc/:id/passages", render: (id, focus) =>
       renderViewer(screen, id, focus) },

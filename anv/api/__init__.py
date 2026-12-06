@@ -32,6 +32,7 @@ def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
     # anv/<area>/routes.py; registration here is the integration point
     # seat 1 owns.
     from anv.demo.routes import router as demo_router
+    from anv.ilmu.routes import make_router as make_ilmu_router
     from anv.ingest.routes import make_router as make_ingest_router
     from anv.library.routes import make_router as make_library_router
     from anv.organiser.routes import make_router as make_organiser_router
@@ -42,6 +43,7 @@ def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
     app.include_router(make_organiser_router(store), prefix="/api")
     app.include_router(make_library_router(store, ilmu_client_factory),
                         prefix="/api")
+    app.include_router(make_ilmu_router(store), prefix="/api")
     app.include_router(demo_router, prefix="/api")
 
     @app.middleware("http")

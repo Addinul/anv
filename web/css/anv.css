@@ -123,6 +123,25 @@ body {
 .doclist { display: flex; flex-direction: column; gap: 12px; }
 .doclist .card { margin-bottom: 0; }
 
+/* -- Runs on ILMU panel ----------------------------------------------------- */
+.tablewrap { overflow-x: auto; margin-bottom: 18px; }
+.ilmu-table {
+  border-collapse: collapse; font-size: 13px; width: 100%;
+  min-width: 560px;
+}
+.ilmu-table th {
+  text-align: left; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--muted); font-weight: 500;
+  padding: 6px 10px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.ilmu-table td {
+  padding: 6px 10px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.ilmu-table .num, .ilmu-table th.num { text-align: right; }
+.ilmu-table tr.failed td { color: var(--danger); }
+
 /* -- research brief ------------------------------------------------------- */
 .brief .prop { margin-bottom: 14px; }
 .brief .prop-text { font-weight: 600; }
