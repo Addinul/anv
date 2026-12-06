@@ -15,6 +15,11 @@ export async function renderLibrary(screen, params) {
   screen.innerHTML = `
     <h1>Library</h1>
     <p class="sub" id="doccount"></p>
+    <p class="sub" style="margin:0 0 8px; font-size:0.85em; color:#6b7280;">
+      Open on laptop: this library can also live as real folders on your
+      computer — download the repo, then run
+      <code>python scripts\\anv_sync.py --workspace demo</code> (see the
+      README section "Folder sync on your laptop").</p>
     <div class="searchbar">
       <input id="q" type="search" autocomplete="off"
              placeholder="Search the library…">

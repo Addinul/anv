@@ -1,20 +1,27 @@
 """Area A tag API (§17.3): tag tree, tag documents, document tag edits.
 
+Wave 2 adds the folder view: /areas (law-area roll-up for the home
+screen's folder cards) and /folders (every document's relative folder
+paths — the same structure anv_sync.py mirrors on the laptop).
 User tag edits are never overwritten by later reader runs (§16.1).
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.params import Body
 
+from anv.organiser.areas import law_area_for
 from anv.reader.courts import canonical_court
+from anv.reader.core import mask_ids
 from anv.reader.tags import ensure_tag, tag_document, untag_document
 from anv.store import Store, WORKSPACES, fetch_scoped
 
 _TOPIC_SEP = "\x1f"
+_UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def _library_row(r) -> dict:
@@ -40,12 +47,238 @@ def _library_row(r) -> dict:
     }
 
 
+def _windows_safe(name: str) -> str:
+    """Windows-safe file/folder name: strip <>:"/\\|?* and control chars,
+    collapse whitespace, <= 120 chars, no trailing dot or space."""
+    text = unicodedata.normalize("NFKC", str(name or ""))
+    text = _UNSAFE_CHARS.sub(" ", text)
+    text = re.sub(r"\s+", " ", text).strip().strip(". ")
+    return text[:120].strip().strip(". ") or "unnamed"
+
+
+def _strip_case_tail(name: str, citation: str | None) -> str:
+    """Drop a citation (and anything after it) that the reader kept glued
+    to the end of the case name: 'X v Y [2099] 1 ANV-TEST 381' → 'X v Y'.
+    A mid-sentence name from a problematic portal extraction loses its
+    tail the same way."""
+    name = name.strip()
+    if not name:
+        return name
+    if citation:
+        idx = name.find(citation)
+        if idx > 0:
+            name = name[:idx].strip()
+    # anything from a bracketed citation onward, even without the stored
+    # one (e.g. '… [2099] 6 ANV-TEST 635 (refd), the court considers…')
+    m = re.search(r"\[\d{4}\]\s*\d*\s*[A-Za-z-]+\s*\d+", name)
+    if m and m.start() > 0:
+        name = name[:m.start()].strip()
+    return name.rstrip(" ,-–") or name
+
+
+def _folder_name(case_name: str | None, citation: str | None,
+                 original_name: str) -> str:
+    """'<case name> [<citation>].pdf' (or the original name), masked and
+    Windows-safe. A case name may arrive with its citation glued on; the
+    name in brackets is added exactly once."""
+    base = None
+    name = (case_name or "").strip()
+    if name:
+        name = _strip_case_tail(name, citation)
+        masked = mask_ids(name).strip()
+        # a party form (X v Y) is the signal this is a case name, not a
+        # stray sentence; anything without one falls back to the file name
+        if masked and re.search(r"\bv\.?\s|lwn|lawan|versus", masked,
+                                re.IGNORECASE):
+            base = f"{masked} [{citation.strip()}].pdf" \
+                if citation and citation.strip() else f"{masked}.pdf"
+    if base:
+        return _windows_safe(base)
+    fallback = str(original_name or "unnamed").strip()
+    if not fallback.lower().endswith(".pdf"):
+        fallback += ".pdf"
+    return _windows_safe(fallback)
+
+
 def make_router(store: Store) -> APIRouter:
     api = APIRouter()
 
     def _check(workspace: str) -> None:
         if workspace not in WORKSPACES:
             raise HTTPException(404, "unknown workspace")
+
+    # -- topic context shared by /areas and /folders (Wave 2) ---------------
+
+    def _topic_context(db, workspace: str) -> dict[int, list[dict]]:
+        """document_id -> [topic entries] where each entry is
+        {'segments': [root, child, ...], 'area': folder}. Computed fresh
+        per request from the tags + document_tags tables."""
+        rows = db.execute(
+            "SELECT id, name, parent_id FROM tags"
+            " WHERE workspace_id = ? AND facet = 'topic'",
+            (workspace,)).fetchall()
+        by_id = {r["id"]: r for r in rows}
+
+        def segments_of(row) -> list[str]:
+            names, seen = [], set()
+            while row is not None and row["id"] not in seen:
+                seen.add(row["id"])
+                names.append(row["name"])
+                row = by_id.get(row["parent_id"])
+            return list(reversed(names))
+
+        topics: dict[int, dict] = {}
+        for r in rows:
+            segments = segments_of(r)
+            topics[r["id"]] = {"segments": segments,
+                               "area": law_area_for(segments[0], segments[1:])}
+        links = db.execute(
+            "SELECT dt.document_id, dt.tag_id FROM document_tags dt"
+            " JOIN documents d ON d.id = dt.document_id"
+            " WHERE d.workspace_id = ? AND d.status IN"
+            " ('processed', 'indexed')", (workspace,)).fetchall()
+        by_doc: dict[int, list[dict]] = {}
+        for link in links:
+            entry = topics.get(link["tag_id"])
+            if entry:
+                by_doc.setdefault(link["document_id"], []).append(entry)
+        return by_doc
+
+    @api.get("/{workspace}/areas")
+    def areas(workspace: str):
+        """Law-area roll-up (Wave 2): one entry per area, count desc.
+        Each document counts once per area (its topic paths may roll into
+        the same area through several roots). Feeds the home screen's
+        folder cards."""
+        _check(workspace)
+        with store.connect() as db:
+            by_doc = _topic_context(db, workspace)
+        counts: dict[str, int] = {}
+        subtopics: dict[str, dict[str, int]] = {}
+        for entries in by_doc.values():
+            for area in {e["area"] for e in entries}:
+                counts[area] = counts.get(area, 0) + 1
+            for e in entries:
+                if len(e["segments"]) > 1:
+                    child = e["segments"][1]
+                    subtopics.setdefault(area, {})
+                    subtopics[area][child] = \
+                        subtopics[area].get(child, 0) + 1
+        return [{
+            "area": area,
+            "count": count,
+            "subtopics": sorted(
+                ({"name": name, "count": n}
+                 for name, n in subtopics.get(area, {}).items()),
+                key=lambda s: (-s["count"], s["name"])),
+        } for area, count in
+            sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+    @api.get("/{workspace}/folders")
+    def folders(workspace: str):
+        """Folder paths for every processed/indexed document (Wave 2) —
+        the same structure anv_sync.py mirrors on the laptop. One copy of
+        the PDF at <library>/_All files/, hard links everywhere else."""
+        _check(workspace)
+        with store.connect() as db:
+            by_doc = _topic_context(db, workspace)
+            docs = fetch_scoped(db, "documents", workspace,
+                                where="status IN ('processed', 'indexed')",
+                                order="id")
+            judgments = {r["document_id"]: r for r in db.execute(
+                "SELECT document_id, case_name, citation, court,"
+                " decision_date FROM judgments")}
+            matters = {r["id"]: r for r in db.execute(
+                "SELECT id, title, client_id FROM matters"
+                " WHERE workspace_id = ?", (workspace,))}
+            clients = {r["id"]: r["name"] for r in db.execute(
+                "SELECT id, name FROM clients WHERE workspace_id = ?",
+                (workspace,))}
+            court_tag_rows = db.execute(
+                "SELECT dt.document_id, t.name, t.parent_id FROM"
+                " document_tags dt JOIN tags t ON t.id = dt.tag_id"
+                " JOIN documents d ON d.id = dt.document_id"
+                " WHERE t.facet = 'court' AND d.workspace_id = ?",
+                (workspace,)).fetchall()
+            year_rows = db.execute(
+                "SELECT dt.document_id, t.name, t.parent_id, t.id FROM"
+                " document_tags dt JOIN tags t ON t.id = dt.tag_id"
+                " JOIN documents d ON d.id = dt.document_id"
+                " WHERE t.facet = 'year' AND d.workspace_id = ?",
+                (workspace,)).fetchall()
+            court_tag_ids = db.execute(
+                "SELECT id, name FROM tags WHERE facet = 'court'"
+                " AND workspace_id = ?", (workspace,)).fetchall()
+        # court facet: the canonical level tag (parent_id NULL) gives the
+        # folder; its place child is a row whose parent is a court tag of
+        # the same doc
+        tag_ids = {r["id"]: r["name"] for r in court_tag_ids}
+        levels: dict[int, str] = {}          # doc id -> level tag name
+        court_tag_id_for: dict[int, int] = {}  # doc id -> level tag id
+        for r in court_tag_rows:
+            if r["parent_id"] is None:
+                levels[r["document_id"]] = r["name"]
+                # the level tag's id comes from the tags table
+                court_tag_id_for[r["document_id"]] = next(
+                    (tid for tid, name in tag_ids.items()
+                     if name == r["name"]), None)
+        places: dict[int, str] = {}          # doc id -> place child name
+        for r in court_tag_rows:
+            if r["parent_id"] is not None and \
+                    r["parent_id"] == court_tag_id_for.get(
+                        r["document_id"]):
+                places[r["document_id"]] = r["name"]
+        years: dict[int, str] = {}
+        for r in year_rows:
+            years[r["document_id"]] = r["name"]
+
+        result = []
+        for d in docs:
+            did = d["id"]
+            paths: set[str] = set()
+            # topic paths, deepest first (max 3 levels)
+            for e in by_doc.get(did, []):
+                segments = [_windows_safe(s) for s in e["segments"][:3]]
+                if segments:
+                    paths.add("/".join([e["area"], *segments[1:]]))
+            # court + year
+            court_name = levels.get(did)
+            if court_name:
+                place = places.get(did)
+                paths.add("/".join(["By court", _windows_safe(court_name),
+                                    _windows_safe(place)])
+                           if place else
+                           "By court/" + _windows_safe(court_name))
+            year = years.get(did)
+            if not year:
+                j = judgments.get(did)
+                if j and j["decision_date"]:
+                    m = re.search(r"\d{4}", j["decision_date"])
+                    year = m.group(0) if m else None
+            if year:
+                paths.add(f"By year/{_windows_safe(year)}")
+            # client documents also filed under their client/matter
+            matter = matters.get(d["matter_id"]) if d["matter_id"] else None
+            is_client_doc = d["kind"] == "client" or \
+                str(d["doc_type"] or "").strip().lower().startswith("client")
+            if is_client_doc:
+                client_name = clients.get(matter["client_id"]) \
+                    if matter and matter["client_id"] else None
+                label = client_name or (matter["title"] if matter else None)
+                if label:
+                    paths.add("Clients/" + _windows_safe(label))
+            j = judgments.get(did)
+            file_name = _folder_name(
+                j["case_name"] if j else None,
+                j["citation"] if j else None,
+                d["original_name"])
+            result.append({
+                "document_id": did,
+                "file_name": file_name,
+                "sha256": d["sha256"],
+                "paths": sorted(paths),
+            })
+        return result
 
     @api.get("/{workspace}/tags")
     def tag_tree(workspace: str):

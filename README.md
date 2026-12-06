@@ -96,11 +96,40 @@ The dev database is `data/anv.db` (git-ignored). Owner password hash for
 deployment: `python -m anv.auth hash` (paste the output into the
 `OWNER_PASSWORD_HASH` app setting).
 
+## Folder sync on your laptop
+
+The web app is the display; `scripts/anv_sync.py` mirrors the same
+structure as real folders on your Windows laptop. Drop judgment PDFs into
+an Inbox folder — each cycle uploads them to ANV, then files every case
+into `<Law area>/<Sub-topic>`, `By court/<court>`, `By year/<yyyy>` and
+`Clients/<client>` folders. One copy of each PDF lives in
+`_All files`; every other appearance is a hard link, so the tree costs no
+extra disk space. Files you send from your iPhone are downloaded and filed
+the same way.
+
+**Windows PowerShell** (Python 3.12, `pip install httpx`):
+
+```powershell
+python scripts\anv_sync.py --workspace demo --watch "$HOME\Downloads\ANV" --library "$HOME\Documents\ANV Library"
+```
+
+It watches `--watch` every 10 seconds until you stop it (Ctrl+C). For a
+single pass, add `--once`; to have the Inbox emptied once files are filed,
+add `--move`. Defaults: `--url https://anv-app.azurewebsites.net`,
+`--library ~/Documents/ANV Library`, `--watch
+~/Documents/ANV Library/Inbox` (any folder works, `~/Downloads` included).
+For the real workspace set `$env:ANV_PASSWORD = "…"` first — the script
+logs in via `/api/real/login` and keeps the session cookie. Progress notes
+land in `<library>/README.txt`; the sync state is `<library>/.anv_sync.json`
+(never edit it by hand).
+
 ## Repo layout
 
 - `anv/` — FastAPI app: `store/` (SQLite + tags + citations + FTS),
   `ilmu/` (the single wrapper every AI call goes through), `api/`, `auth.py`
 - `web/` — vanilla JS/CSS PWA shell (no build step)
+- `scripts/anv_sync.py` — laptop folder mirror (see above)
+- `law_areas.json` — the top-level law-area folders (data, not code)
 - `tests/base/` — shared-base suite (fake ILMU client, workspace isolation)
 - `skills/` — one SKILL.md per team area (A–D)
 - `docs/superpowers/specs/` — the approved design spec

@@ -1,0 +1,57 @@
+[
+  {"folder": "Criminal Law & Procedure", "match": [
+    "Criminal Law", "Criminal Procedure", "Bail", "Sentencing", "Offences",
+    "Punishment", "Buruhan", "Jenayah", "Kesalahan", "Jaminan", "Hukuman"
+  ]},
+  {"folder": "Evidence", "match": [
+    "Evidence", "Admissibility", "Witnesses", "Bukti", "Keterangan",
+    "Saksi", "Keterbatasan"
+  ]},
+  {"folder": "Civil Procedure", "match": [
+    "Civil Procedure", "Judgments", "Setting Aside", "Default Judgment",
+    "Summary Judgment", "Injunctions", "Limitation", "Costs",
+    "Pleadings", "Acara Awam", "Penghakiman Lalai"
+  ]},
+  {"folder": "Contract", "match": [
+    "Contract", "Contracts", "Guarantees", "Suretyship", "Indemnity",
+    "Misrepresentation", "Remedies for Breach", "Perjanjian", "Jaminan",
+    "Wakalah"
+  ]},
+  {"folder": "Tort & Negligence", "match": [
+    "Tort", "Negligence", "Nuisance", "Defamation", "Trespass",
+    "Tanggungjawab", "Kecuaian", "Fitnah"
+  ]},
+  {"folder": "Land & Property", "match": [
+    "Land Law", "Land", "Torrens System", "Easements", "Caveats",
+    "Housing Development", "Strata Titles", "Tanah", "Hakmilik",
+    "Pembangunan Perumahan"
+  ]},
+  {"folder": "Family & Syariah", "match": [
+    "Family Law", "Divorce", "Custody", "Maintenance", "Matrimonial",
+    "Probate", "Islamic Law", "Syariah", "Harta Sepencarian", "Nafkah",
+    "Hadhanah", "Perceraian"
+  ]},
+  {"folder": "Company, Commercial & Insolvency", "match": [
+    "Company Law", "Companies", "Insolvency", "Bankruptcy", "Winding Up",
+    "Directors' Duties", "Commercial", "Banking", "Banking and Finance",
+    "Sale of Goods", "Sekuriti", "Perbankan", "Kemuflisan",
+    "Pembubaran"
+  ]},
+  {"folder": "Employment & Industrial Relations", "match": [
+    "Employment Law", "Employment", "Dismissal", "Unfair Dismissal",
+    "Industrial Relations", "Pekerja", "Pekerjaan", "Hubungan Industri"
+  ]},
+  {"folder": "Constitutional & Administrative", "match": [
+    "Constitutional Law", "Administrative Law", "Judicial Review",
+    "Fundamental Liberties", "Perlembagaan", "Semakan Kehakiman",
+    "Kebebasan Asasi"
+  ]},
+  {"folder": "Revenue & Tax", "match": [
+    "Revenue Law", "Taxation", "Income Tax", "Stamp Duty", "Customs",
+    "Cukai", "Kastam", "Hasil"
+  ]},
+  {"folder": "Arbitration & ADR", "match": [
+    "Arbitration", "Mediation", "Alternative Dispute Resolution",
+    "Arbitrasi", "Penengganan"
+  ]}
+]
