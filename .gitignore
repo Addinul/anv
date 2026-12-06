@@ -27,3 +27,7 @@ venv/
 Case Files Genuine/
 private_samples/
 Case Files Public/
+
+# Google OAuth Desktop client secret for the laptop calendar helper
+# (scripts/anv_calendar.py) — never committed
+config/google_client_secret.json

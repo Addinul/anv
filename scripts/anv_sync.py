@@ -335,6 +335,10 @@ def main(argv: list[str] | None = None,
     ap.add_argument("--move", action="store_true",
                     help="delete each source file from --watch after it"
                          " is uploaded and filed")
+    ap.add_argument("--google", action="store_true",
+                    help="also push confirmed events into Google"
+                         " Calendar (scripts/anv_calendar.py, one-time"
+                         " --authorize; no token ever leaves the laptop)")
     args = ap.parse_args(argv)
 
     watch = expand(args.watch)
@@ -343,6 +347,10 @@ def main(argv: list[str] | None = None,
     write_readme(library)
     state_path = library / STATE_NAME
     state = load_state(state_path)
+    push_google = None
+    if args.google:
+        from scripts.anv_calendar import sync_confirmed
+        push_google = sync_confirmed
 
     with client_factory(args.url) as client:
         if args.workspace == "real":
@@ -356,6 +364,8 @@ def main(argv: list[str] | None = None,
         if args.once:
             summary = one_cycle(client, args.workspace, watch, library,
                                 state, move=args.move)
+            if push_google is not None:
+                push_google(args.url, state)
             save_state(state_path, state)
             print(summary)
             return 0
@@ -367,6 +377,8 @@ def main(argv: list[str] | None = None,
                                     library, state, move=args.move)
                 if summary != "Nothing new to file.":
                     print(summary)
+                if push_google is not None:
+                    push_google(args.url, state)
                 save_state(state_path, state)
                 time.sleep(args.interval)
         except KeyboardInterrupt:

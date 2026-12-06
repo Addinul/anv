@@ -128,6 +128,14 @@ the same way.
 python scripts\anv_sync.py --workspace demo --watch "$HOME\Downloads\ANV" --library "$HOME\Documents\ANV Library"
 ```
 
+Add `--google` to also push **approved** (confirmed) events straight
+into Google Calendar from the laptop — a one-time
+`python scriptsnv_calendar.py --authorize` (OAuth Desktop client in
+`config/google_client_secret.json`, git-ignored; token in the Windows
+Credential Manager; nothing ever reaches the server or the repo). If
+Google isn't authorised it logs one line and the .ics feed above still
+covers the calendar.
+
 It watches `--watch` every 10 seconds until you stop it (Ctrl+C). For a
 single pass, add `--once`; to have the Inbox emptied once files are filed,
 add `--move`. Defaults: `--url https://anv-app.azurewebsites.net`,
