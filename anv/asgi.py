@@ -9,12 +9,12 @@ Data (SQLite DB + uploaded files) lives under /home/data.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 from anv.api import create_app
+from anv.datadir import resolve_data_dir
 from anv.store import Store
 
-DATA_DIR = Path(os.environ.get("ANV_DATA_DIR", "/home/data"))
+DATA_DIR = resolve_data_dir(os.environ.get("ANV_DATA_DIR"))
 
 
 def build_app():
