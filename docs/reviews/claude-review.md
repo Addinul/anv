@@ -90,6 +90,11 @@ items. Client-file tagging and all extras are cut.
 list of 29 judgments, topic/court/year/language filters, AND filtering, selection in the URL, court
 places hidden until a court is chosen; full suite green; deploy green.
 
+**Runs on ILMU panel — DONE (`d5eab28`), checked 6 Dec ~11:55.** Reads `ai_calls` only, scoped per
+workspace (real returns 503 while disabled), host line from `ANV_HOST_REGION` (live: "Malaysia West"),
+last 50 calls + per-model totals; on the seed: 31 calls, RM0.08; live: 42 calls. Suite + deploy green.
+Polish: show "—" for missing tokens out (embeddings show "80,935 /").
+
 **Claude clean-up list (do later, labelled commits):**
 - R19b items 1–5 (above), plus: **year tags must come from the reader's decision date**, not the AI —
   "High Court + 2026" lists 2 judgments while 7 High Court judgments are dated 2026.
