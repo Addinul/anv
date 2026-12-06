@@ -8,6 +8,7 @@ import { renderResearch, renderBrief } from "./research.js";
 import { renderCard, renderViewer } from "./document.js";
 import { renderLanding } from "./landing.js";
 import { renderIlmu } from "./ilmu.js";
+import { renderToday } from "./today.js";
 
 const screen = document.getElementById("screen");
 const nav = document.getElementById("nav");
@@ -16,6 +17,7 @@ const wsLabel = document.getElementById("workspace-label");
 wsLabel.textContent = WS;
 
 const routes = [
+  { hash: "#/today", render: () => renderToday(screen) },
   { hash: "#/inbox", render: () => renderInbox(screen) },
   { hash: "#/library", render: (id, focus, params) =>
       renderLibrary(screen, params) },
@@ -29,7 +31,7 @@ const routes = [
 ];
 
 function parseHash() {
-  const h = location.hash || "#/research";
+  const h = location.hash || "#/today";
   for (const route of routes) {
     const pattern = route.hash.replace(/:(\w+)/g, "(?<$1>[^/]+)");
     const m = h.match(`^${pattern}(?:\\?(?<query>.*))?$`);
@@ -42,7 +44,7 @@ function parseHash() {
 }
 
 function setActiveNav() {
-  const h = location.hash || "#/research";
+  const h = location.hash || "#/today";
   for (const a of nav.querySelectorAll("a")) {
     a.classList.toggle("active", h.startsWith(a.getAttribute("href")));
   }
@@ -84,14 +86,14 @@ function escapeHtml(s) {
 const toggle = document.getElementById("ws-toggle");
 
 function startApp() {
-  if (!location.hash) location.hash = "#/research";
+  if (!location.hash) location.hash = "#/today";
   window.addEventListener("hashchange", route);
   route();
 }
 
 function useWorkspace(ws) {
   localStorage.setItem("anv_ws", ws);
-  location.hash = "#/research";
+  location.hash = "#/today";
   location.reload();
 }
 
