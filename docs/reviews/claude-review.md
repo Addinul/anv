@@ -86,6 +86,21 @@ remains.** **Claude does the clean-ups later** (R19b, R15, R16, R17, R18) in com
 code" sentence to say so (terms §8.2: built using ILMUcode, other tools allowed). ILMUcode: skip those
 items. Client-file tagging and all extras are cut.
 
+**R20 — DONE (`133423b`), checked 6 Dec ~11:45** in the browser on the R19 seed (desktop + 375px):
+list of 29 judgments, topic/court/year/language filters, AND filtering, selection in the URL, court
+places hidden until a court is chosen; full suite green; deploy green.
+
+**Claude clean-up list (do later, labelled commits):**
+- R19b items 1–5 (above), plus: **year tags must come from the reader's decision date**, not the AI —
+  "High Court + 2026" lists 2 judgments while 7 High Court judgments are dated 2026.
+- Static JS/CSS need `Cache-Control: no-cache` — browsers kept the old Library script after the update
+  (the lawyer's iPhone would too).
+- `#filters` lacks the `filters` class, so its CSS never applies; facet headings lower-case.
+- iPhone: the filters fill the first screen; fold them into a collapsible "Filters" block.
+- Card court line shows the raw header ("DALAM MAHKAMAH TINGGI MALAYA DI KUALA LUMPUR"); show the
+  canonical court + place.
+- R15, R16, R17, R18; README credit line.
+
 ### Lean plan (6 Dec, ILMUcode token budget is low) — do ONLY these three, one fresh chat each
 
 Do not re-read the spec or explore; everything needed is here. Run the touched test files while working
