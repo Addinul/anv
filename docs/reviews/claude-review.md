@@ -107,6 +107,14 @@ RM0.08), served by `anv.asgi` exactly as on Azure. Fix order: R14, R15, R16, the
   scanned S1–S3 are now `processed` with 9–14 passages (header text only) instead of `needs_ocr`;
   treat a file whose text layer covers under ~1 page as `needs_ocr`. Needs a reseed after the fix.
 
+- **R18 — MINOR (docs) — OPEN. Git Bash mangled `ANV_DATA_DIR`.** On Azure it read
+  `C:/Program Files/Git/home/data` (MSYS path conversion when set via `az` from Git Bash), so the app
+  wrote its DB to a relative folder in temporary storage, wiped on every restart. The user fixed it in the
+  portal on 6 Dec (now `/home/data`; demo uploaded there: 30 docs, 156 tags, PDFs and search live).
+  Done when: README's deploy section says to set app settings in the portal or with
+  `MSYS_NO_PATHCONV=1 az …`, and `anv/asgi.py` refuses to start (clear log line) when `ANV_DATA_DIR`
+  is not an absolute POSIX path.
+
 - **R13 — DONE (`c4eb71a`).** Seed refuses a DB with real rows; `--db` defaults to a fresh file.
 
 - **R13 (original note, for reference) — MINOR. README demo seeding is out of date and risky.** `README.md:51-53` still describes
