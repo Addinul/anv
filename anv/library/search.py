@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 import struct
 from dataclasses import dataclass
@@ -151,18 +152,28 @@ class Search:
 
     def _tag_search(self, workspace_id: str, query: str, limit: int
                     ) -> list[SearchHit]:
-        terms = [t.strip().lower() for t in query.split() if len(t) > 2]
-        if not terms:
+        # Claude clean-up (R15): a tag hit needs a WHOLE topic or own
+        # ('mine') tag name in the query, as whole words. One shared word
+        # ("appeal", "court") used to pull in every tag containing it,
+        # and court/year/language tags are filters, not answers.
+        q = " " + re.sub(r"[^\w]+", " ", query.lower()) + " "
+        if not q.strip():
             return []
         with self.store.connect() as db:
-            tag_rows = db.execute(
+            candidates = db.execute(
                 "SELECT t.id, t.name, t.facet FROM tags t"
-                " WHERE t.workspace_id = ? AND ("
-                + " OR ".join("LOWER(t.name) LIKE ?" for _ in terms) + ")",
-                [workspace_id] + [f"%{t}%" for t in terms]).fetchall()
+                " WHERE t.workspace_id = ? AND t.facet IN ('topic', 'mine')",
+                (workspace_id,)).fetchall()
+            tag_rows = []
+            for t in candidates:
+                name = " " + re.sub(r"[^\w]+", " ", t["name"].lower()) + " "
+                if name.strip() and name in q:
+                    tag_rows.append(t)
             hits = []
             seen_docs: set[int] = set()
             for tag in tag_rows:
+                # snippet: the document's first real passage (>= 40
+                # chars), never a bare page number
                 rows = db.execute(
                     "SELECT p.*, d.id AS doc_id, j.case_name, j.citation"
                     " FROM document_tags dt"
@@ -171,6 +182,7 @@ class Search:
                     " LEFT JOIN paragraphs p ON p.document_id = d.id"
                     " WHERE dt.tag_id = ? AND d.workspace_id = ?"
                     " AND p.section IN ('judgment', 'held')"
+                    " AND LENGTH(TRIM(p.text)) >= 40"
                     " ORDER BY p.id LIMIT 3", (tag["id"], workspace_id)).fetchall()
                 for r in rows:
                     if r["doc_id"] in seen_docs:

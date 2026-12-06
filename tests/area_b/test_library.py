@@ -123,6 +123,22 @@ def test_search_tag_hits_rank_first(library):
         "fraud" in r["name"].lower() for r in rows)
 
 
+def test_tag_search_needs_whole_topic_name(library):
+    """Claude clean-up (R15): a tag hit needs a whole topic (or own)
+    tag name in the query — one shared word is not enough, and court /
+    year / language tags are never tag hits."""
+    store, fake, ids = library
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    # 'High Court' is a court tag on the fixtures; 'aside' is one word
+    # of the catchword topic 'Setting aside'
+    assert s._tag_search("demo", "which High Court decided this", 20) == []
+    assert s._tag_search("demo", "aside", 20) == []
+    hits = s._tag_search("demo", "cases on fraud", 20)
+    assert hits
+    # the snippet is a real passage, never a bare page number
+    assert all(len(h.snippet.strip()) >= 40 for h in hits)
+
+
 def test_search_no_tag_match_still_finds_content(library):
     """Without tag hits the content path runs and still returns results."""
     store, fake, ids = library
