@@ -38,7 +38,7 @@ new goal; it fixed R1, R4, R5, R7, R9–R12 by 04:15). 12 review items raised, 1
 5. Decide about the old commits that still contain the real IC number (R2): leave, or rewrite history.
 6. Team: ~4 public striking-out judgments are still missing (`docs/demo-sources.md`).
 
-Last reviewed commit: `3c7bd7f` (R11 + R12)
+Last reviewed commit: `4e8116c` (R13). **New since the summary: R14–R16 MAJOR, R17 MINOR (see Open items).**
 
 ## Tick log
 - 01:2x — 4 new commits (Phase 2a–2c + tag-prompt fix); 151/151 tests green on HEAD; no nudge (working).
@@ -77,7 +77,39 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
-- **R13 — MINOR — OPEN. README demo seeding is out of date and risky.** `README.md:51-53` still describes
+Found 6 Dec ~10:00 in a local dress rehearsal: demo seeded into a fresh DB (30 docs, 2,708 passages,
+RM0.08), served by `anv.asgi` exactly as on Azure. Fix order: R14, R15, R16, then R17.
+
+- **R14 — MAJOR — OPEN. Research brief sources have `document_id: null`, so every "Show me" chip
+  breaks.** `anv/library/card.py` `_load_passages` selects `p.id, p.text, …` but not `p.document_id`;
+  `_with_sources` then emits `"document_id": p.get("document_id")` → `None`, and `web/js/research.js:64`
+  builds `#/doc/null/passages?focus=…`. Done when: the SELECT includes `p.document_id`, and a test
+  asserts every source in a brief has an integer `document_id` that opens `/documents/{id}/passages`.
+
+- **R15 — MAJOR — OPEN. Search: tag matching on any query word fills the top with junk.**
+  `Search._tag_search` matches each query word (>2 chars) as a substring of any tag name, gives every
+  match score 1.0 and ranks them above content. On the demo, "bail pending appeal" returns the Rafizi
+  defamation and Najib cases first (their `case` tags read "Civil Appeal No. …"/"Criminal Appeal No. …")
+  and the snippet is the document's first passage — often just the page number "1". Done when: a tag
+  hit needs the whole query (or a whole tag name) to match, not one word; `case`-facet tags that are
+  only a case number are not used for tag search; a tag hit's snippet is a real passage (≥ 40 chars),
+  never a page number; and a test with a fictional "Civil Appeal No." tag proves "bail pending appeal"
+  ranks the content hit first.
+
+- **R16 — MAJOR (docs) — OPEN. README tells the user to upload PDFs to the wrong folder.**
+  `Store.file_path` is `<db folder>/data/<workspace>/files/`, so with `/home/data/anv.db` the server
+  reads `/home/data/data/demo/files/`, not `/home/data/demo/files/` as README:59 says (viewer would
+  404). Done when: README says `/home/data/data/demo/files/` (or recommends `--db data/seed/anv.db`
+  and uploading that whole folder's contents to `/home/data`, as the 6 Dec upload did).
+
+- **R17 — MINOR — OPEN. Page-number passages.** 86 of 2,708 demo passages are ≤ 3 characters (page
+  numbers) and 328 are ≤ 40. Drop passages that are only a page number when splitting. Separately,
+  scanned S1–S3 are now `processed` with 9–14 passages (header text only) instead of `needs_ocr`;
+  treat a file whose text layer covers under ~1 page as `needs_ocr`. Needs a reseed after the fix.
+
+- **R13 — DONE (`c4eb71a`).** Seed refuses a DB with real rows; `--db` defaults to a fresh file.
+
+- **R13 (original note, for reference) — MINOR. README demo seeding is out of date and risky.** `README.md:51-53` still describes
   the removed offline mode ("topic tags from the folder names"). Option A uploads the local `data/anv.db`,
   which can also hold real-workspace rows from local testing. Done when: the offline line is gone, and
   `seed_demo.py` takes `--db PATH` (default a new file such as `data/demo-seed.db`) and refuses to write
