@@ -212,11 +212,15 @@ export async function renderToday(screen) {
           <span class="hint">${esc(nextSlot(now))}</span>
           <span class="chev" aria-hidden="true">›</span></a>
       </div>
-      <form class="askbar" id="ask">
+      <form class="askbar askhub" id="ask">
         <label class="asklabel" for="askq">Find the pattern</label>
         <input id="askq" type="search" autocomplete="off"
                placeholder="e.g. cases on setting aside a default judgment">
-        <button class="btn primary" type="submit">Ask</button>
+        <button class="askgo" type="submit" aria-label="Ask">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
       </form>
       ${ideas.length ? `<div class="ideas"><span class="quiet">Try</span>
         ${ideas.map((c) => `<a class="tagchip" href="#/research?q=${

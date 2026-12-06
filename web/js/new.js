@@ -12,6 +12,13 @@ function esc(s) {
               '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/* Claude polish (touch-up): show "Notice of hearing" rather than
+   "Notice_of_hearing.pdf" */
+function cleanName(name) {
+  return String(name ?? "").replace(/\.(pdf|docx?|txt|eml|msg)$/i, "")
+    .replace(/_+/g, " ").trim();
+}
+
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
 
 const GROUPS = [
@@ -37,12 +44,12 @@ export async function renderNewPage(screen) {
 
   screen.innerHTML = `
     <h1 class="fade">New ${esc(since(t.since))}</h1>
-    <p class="sub fade">${plural(t.new_count, "new file", "new files")}</p>
+    <p class="sub fade">${plural(t.new_count, "new file", "new files")}${t.new_count ? " · tap a heading to open it" : ""}</p>
     <div id="groups">
       ${groups.map((g) => {
         const empty = !g.files.length;
         return `
-        <div class="fgroup ${empty ? "empty" : "has"}" data-g="${esc(g.label)}">
+        <div class="fgroup ${empty ? "is-empty" : "has"}" data-g="${esc(g.label)}">
           <button class="gh" aria-expanded="false"
                   ${empty ? "disabled" : ""}>
             <span class="gh-name">${esc(g.label)}</span>
@@ -62,7 +69,7 @@ export async function renderNewPage(screen) {
       (g) => g.label === groupEl.dataset.g).files;
     box.innerHTML = files.map((f) => `
       <div class="it"><a href="#/doc/${Number(f.document_id)}">
-        <div class="it-name">${esc(f.name)}</div>
+        <div class="it-name">${esc(cleanName(f.name))}</div>
         ${f.citation || f.summary
           ? `<div class="it-sub">${esc(f.citation || f.summary)}</div>` : ""}
       </a></div>`).join("");

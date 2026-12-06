@@ -16,9 +16,8 @@
   --danger: #a33a2f;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(60,45,20,0.06), 0 8px 24px rgba(60,45,20,0.07);
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
-           Georgia, serif;
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --serif: "Source Serif 4", "Iowan Old Style", Georgia, serif;
 }
 
 * { box-sizing: border-box; }
@@ -454,11 +453,11 @@ body {
 /* New-since page: fold-out headings (TypeE.dc.html), all closed */
 .fgroup { background: var(--bg-raised); border: 1px solid var(--line);
   border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
-.fgroup.empty { opacity: .6; }
+.fgroup.is-empty { opacity: .6; }
 .fgroup .gh { display: flex; align-items: center; gap: 10px; width: 100%;
   min-height: 52px; padding: 0 14px; border: 0; background: none;
   font: inherit; color: inherit; cursor: pointer; text-align: left; }
-.fgroup.empty .gh { cursor: default; }
+.fgroup.is-empty .gh { cursor: default; }
 .fgroup .gh .gh-name { font-weight: 600; font-size: 15.5px; }
 .fgroup .gh .gh-hint { margin-left: auto; color: var(--muted);
   font-size: 12.5px; }
@@ -466,7 +465,7 @@ body {
   font-size: 12.5px; font-weight: 600; display: flex; align-items: center;
   justify-content: center; padding: 0 6px; box-sizing: border-box; }
 .fgroup.has .badge { background: var(--accent); color: #fff; }
-.fgroup.empty .badge { background: #ece7dc; color: #9a9284; }
+.fgroup.is-empty .badge { background: #ece7dc; color: #9a9284; }
 .fgroup .gh .arrow { color: var(--muted); width: 14px; text-align: center; }
 .fgroup .it { padding: 10px 14px; border-top: 1px solid #efe8da; }
 .fgroup .it a { color: var(--fg); text-decoration: none; }
@@ -479,3 +478,22 @@ body {
   .anv-loader-msgs span:first-child { opacity: 1; }
 }
 
+
+/* -- Claude polish (touch-up, 7 Dec): match the approved mock-ups -------- */
+body { font: 15px/1.5 var(--font); }
+.nextup .btn { display: inline-flex; align-items: center; padding: 0 16px;
+  border-radius: 10px; text-decoration: none; }
+.nextup .btn:hover { background: #fff; color: var(--accent); }
+.nextup .eyebrow { font-size: 12px; letter-spacing: .08em; font-weight: 500; }
+.fgroup.has .badge { margin-left: auto; }
+.fgroup .gh .gh-hint + .badge { margin-left: 0; }
+.today-hub .askhub { position: relative; display: block; max-width: none; }
+.today-hub .askhub input { width: 100%; box-sizing: border-box;
+  padding: 13px 52px 13px 14px; border-radius: 12px; font: 15px var(--font);
+  background: var(--bg-raised); border: 1px solid var(--line); }
+.today-hub .askgo { position: absolute; right: 4px; bottom: 4px;
+  width: 44px; height: 44px; border: 0; border-radius: 10px;
+  background: none; color: var(--accent); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; }
+.today-hub .askgo:hover { background: var(--bg-hover); }
+.today-hub .ideas { margin-top: 10px; }
