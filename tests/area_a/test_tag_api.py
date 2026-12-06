@@ -165,3 +165,12 @@ def test_library_documents_only_processed(client, store):
 
 
 
+
+
+def test_library_list_shows_canonical_court(processed, client):
+    """Claude polish: the card's court line is the canonical court and
+    place, not the raw header text."""
+    store, doc_id = processed
+    docs = client.get("/api/demo/documents").json()
+    item = next(d for d in docs if d["document_id"] == doc_id)
+    assert item["court"] == "High Court · Fictional City"

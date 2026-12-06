@@ -24,7 +24,7 @@ function rm(v) {
 }
 
 function num(v) {
-  if (v === null || v === undefined) return "";
+  if (v === null || v === undefined) return "—";   // e.g. embeddings: no output tokens
   return Number(v).toLocaleString("en-MY");
 }
 

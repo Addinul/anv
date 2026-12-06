@@ -5,6 +5,8 @@ import { api } from "./api.js";
 
 const FACETS = ["topic", "court", "year", "language"];
 const LANGUAGES = { en: "English", ms: "Bahasa Malaysia" };
+const FACET_LABELS = { topic: "Topic", court: "Court", year: "Year",
+                       language: "Language" };
 
 export async function renderLibrary(screen, params) {
   const selected = new Set(params.getAll("tag").map(Number)
@@ -18,8 +20,14 @@ export async function renderLibrary(screen, params) {
              placeholder="Search the library…">
       <button class="btn primary" id="go">Search</button>
     </div>
-    <div id="filters"></div>
+    <details class="filterbox" id="filterbox">
+      <summary>Filters${selected.size ? ` · ${selected.size} on` : ""}</summary>
+      <div id="filters" class="filters"></div>
+    </details>
     <div id="doclist" class="doclist"></div>`;
+  // open on wide screens; on a phone the list comes first (Claude polish)
+  const box = screen.querySelector("#filterbox");
+  box.open = selected.size > 0 || window.matchMedia("(min-width: 700px)").matches;
 
   const input = screen.querySelector("#q");
   const run = () => {
@@ -65,7 +73,7 @@ function renderFilters(el, tags, selected) {
     const tops = list.filter((t) => !t.parent_id && t.count > 0);
     return `
       <div class="facet">
-        <div class="facet-name">${esc(facet)}</div>
+        <div class="facet-name">${esc(FACET_LABELS[facet] || facet)}</div>
         ${tops.map((t) => chip(t)).join("")}
       </div>`;
   }).join("") + (selected.size

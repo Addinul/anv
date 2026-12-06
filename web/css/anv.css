@@ -123,6 +123,27 @@ body {
 .doclist { display: flex; flex-direction: column; gap: 12px; }
 .doclist .card { margin-bottom: 0; }
 
+/* Claude polish: foldable filters (list first on a phone), card chips */
+.filterbox { margin: 4px 0 18px; }
+.filterbox > summary {
+  cursor: pointer; list-style: none; display: inline-flex; gap: 6px;
+  align-items: center; padding: 7px 12px; border: 1px solid var(--line);
+  border-radius: 999px; color: var(--muted); font-size: 13px;
+  margin-bottom: 12px; user-select: none; }
+.filterbox > summary::-webkit-details-marker { display: none; }
+.filterbox > summary::before { content: "▸"; transition: transform .15s; }
+.filterbox[open] > summary::before { transform: rotate(90deg); }
+.filterbox > summary:hover { color: var(--accent); border-color: var(--accent); }
+.filters .facet { margin-bottom: 10px; }
+.filters .facet-name { min-width: 72px; }
+.card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.doclist .card h3 { margin: 0 0 4px; font-size: 15px; line-height: 1.35; }
+.doclist .card .meta + .meta { margin-top: 6px; }
+@media (max-width: 700px) {
+  .filters .tagchip { padding: 6px 10px; }       /* thumb-sized */
+  .filters .facet-name { width: 100%; margin-bottom: 2px; }
+}
+
 /* -- Runs on ILMU panel ----------------------------------------------------- */
 .tablewrap { overflow-x: auto; margin-bottom: 18px; }
 .ilmu-table {

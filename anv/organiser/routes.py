@@ -10,6 +10,7 @@ import re
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.params import Body
 
+from anv.reader.courts import canonical_court
 from anv.reader.tags import ensure_tag, tag_document, untag_document
 from anv.store import Store, WORKSPACES, fetch_scoped
 
@@ -23,10 +24,15 @@ def _library_row(r) -> dict:
     year = re.search(r"\d{4}", date)
     summary = (r["summary"] or "")[:160]
     topics = (r["topics"] or "").split(_TOPIC_SEP)[:2]
+    # Claude polish: "High Court · Kuala Lumpur", not the raw header
+    court = r["court"]
+    canonical = canonical_court(court) if court else None
+    if canonical:
+        court = " · ".join(part for part in canonical if part)
     return {
         "document_id": r["id"],
         "case_name": r["case_name"] or r["original_name"],
-        "court": r["court"],
+        "court": court,
         "decision_date": r["decision_date"],
         "year": int(year.group(0)) if year else None,
         "summary": summary,
