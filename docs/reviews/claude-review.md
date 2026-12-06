@@ -77,6 +77,40 @@ No open items. Setup, routers, set-S fixtures and AGENTS.md rules accepted.
 
 ## Open items
 
+### Lean plan (6 Dec, ILMUcode token budget is low) — do ONLY these three, one fresh chat each
+
+Do not re-read the spec or explore; everything needed is here. Run the touched test files while working
+and the full suite once before the push. Skip R15–R18 unless budget is left (R19 step 4 removes most of
+R15's junk anyway).
+
+1. **R14 (~10K tokens).** `anv/library/card.py` `_load_passages`: add `p.document_id` to the SELECT.
+   Add one assertion to the existing brief test that every source has an int `document_id`. Commit
+   `Review fix R14: brief sources carry document_id`.
+2. **R19-lean (~40–60K).**
+   - `anv/reader/tags.py` `ensure_tag`: match `LOWER(TRIM(name))` (keep the first-seen spelling); for
+     facet `court`, pass the name through a new `canonical_court(name) -> (level, place|None)` in a new
+     `anv/reader/courts.py` (dict of BM/English variants → Federal Court, Court of Appeal, High Court,
+     Sessions Court, Magistrates' Court; the place after "at"/"di"/the level words becomes a child tag).
+   - `anv/reader/pipeline.py`: `_ai_tags` drops facets `case` and `person` and any name matching
+     `/efiling|serial|^bahasa|document verification|\d{2,}[-/]/i`; `judge` names containing
+     court/mahkamah are dropped. `TAG_PROMPT` gets the workspace's existing topic names (one query,
+     top-level and children, max ~60) with "reuse one of these when it fits; otherwise a new English
+     Title Case topic as `Parent › Child`; at most 2 topics". `_write_tags` splits an AI topic on `›` or
+     `/` into a parent chain (same as catchwords). Add a `case` tag from `reading.case_name` only.
+   - One test in `tests/area_a/` with the fake client returning "criminal law"/"Criminal Law" and
+     "Mahkamah Tinggi Temerloh"/"High Court of Malaya at Temerloh" for two fictional docs → one topic tag,
+     one court tag "High Court" with child "Temerloh".
+3. **R20-lean (~35–50K).**
+   - `anv/organiser/routes.py`: new `GET /{workspace}/documents?tag=ID&tag=ID` → list of
+     `{document_id, case_name, court, decision_date, summary(first 160 chars), topics[2]}`, AND across
+     tags, newest decision first; workspace-scoped like the others. One test.
+   - `web/js/library.js` `renderLibrary`: search box (routes to Research), a filter row built from
+     `/tags` for facets **topic, court, year, language only** (topic as parent › child, hide tags with
+     count 0), and the document list from the new endpoint; tapping a filter toggles it. Keep
+     `renderTagView`. Small CSS in `web/css/anv.css` for the list and a wrapping filter row.
+
+After R19, Claude re-seeds the demo locally and the user re-uploads it (same Kudu steps, ~10 min).
+
 Found 6 Dec ~10:00 in a local dress rehearsal: demo seeded into a fresh DB (30 docs, 2,708 passages,
 RM0.08), served by `anv.asgi` exactly as on Azure. **Fix order: R14, R19, R20, R15, R16, R18, R17 —
 before any Wave 2 work.**
