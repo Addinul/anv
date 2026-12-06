@@ -29,7 +29,7 @@ export async function renderAgenda(screen) {
     renderProposed(proposalList, proposed);
     renderUpcoming(upcomingList, confirmed,
                    screen.querySelector("#upcoming-sub"));
-    renderFeed(feedBox);
+    renderFeed(feedBox, (await api("/calendar/feed").catch(() => ({}))).url);
   } catch (err) {
     proposalList.innerHTML =
       `<div class="error">${esc(err.message)}</div>`;
@@ -75,7 +75,8 @@ async function act(card, event, action) {
   try {
     await api(`/events/${Number(event.id)}/${action}`,
               { method: "POST" });
-    card.remove();
+    // Claude polish: redraw so an approved date moves to "Coming up"
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
   } catch (err) {
     buttons.forEach((b) => (b.disabled = false));
     card.insertAdjacentHTML("beforeend",
@@ -119,10 +120,10 @@ function renderUpcoming(el, events, sub) {
   }
 }
 
-function renderFeed(el) {
-  const feedPath = window.location.origin === "https://anv-app.azurewebsites.net"
-    ? `/feeds/…your ${WS} feed token….ics`
-    : `/feeds/<set CALENDAR_FEED_TOKEN_${WS === "real" ? "REAL" : "DEMO"}>.ics`;
+/* Claude polish: show the real subscribe address, or nothing at all
+   when no feed token is set (no placeholder text in the demo). */
+function renderFeed(el, url) {
+  if (!url) { el.remove(); return; }
   el.innerHTML = `
     <h3 style="margin:0 0 4px;">Subscribe in Google Calendar</h3>
     <div class="meta">In Google Calendar open <b>Other calendars →
@@ -130,7 +131,7 @@ function renderFeed(el) {
       calendars every few hours.</div>
     <code style="display:block; margin-top:6px; padding:6px 8px;
         background:#fff; border:1px solid #e2e8f0; border-radius:6px;
-        font-size:0.85em; word-break:break-all;">${esc(feedPath)}</code>`;
+        font-size:0.85em; word-break:break-all;">${esc(url)}</code>`;
 }
 
 function whenLabel(e) {

@@ -202,6 +202,18 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
     if feed_only:
         return api
 
+    @api.get("/{workspace}/calendar/feed")
+    def feed_url(workspace: str, request: Request):
+        """Claude polish: the subscribable .ics address for this workspace
+        (behind the /api workspace guard, so the owner's token only
+        reaches the signed-in owner), or null when no token is set."""
+        _check(workspace)
+        token = os.environ.get(FEED_TOKEN_ENV[workspace], "")
+        if not token:
+            return {"url": None}
+        base = str(request.base_url).rstrip("/")
+        return {"url": f"{base}/feeds/{token}.ics"}
+
     @api.get("/{workspace}/events")
     def events(workspace: str, status: str | None = None,
                request: Request = None,
