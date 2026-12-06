@@ -8,9 +8,13 @@ invented.
 
 - **Live URL:** https://anv-app.azurewebsites.net
 - **Design spec:** [`docs/superpowers/specs/2026-12-05-anv-design.md`](docs/superpowers/specs/2026-12-05-anv-design.md)
-- **How it was built:** Claude wrote the spec and reviews; ILMUcode wrote all
-  the code (see commit history and `BUILD_LOG.md`). Every AI call runs on
-  ILMU models, in Malaysia, with the no-capture header on every request.
+- **How it was built:** ILMUcode wrote the product's code (see the commit
+  history and `BUILD_LOG.md`). Claude wrote the spec and the review queue
+  (`docs/reviews/claude-review.md`), and after review made small clean-ups
+  and visual polish when the team's ILMUcode budget ran low. Every one of
+  those commits starts "Claude clean-up:" or "Claude polish:" and carries
+  Claude as co-author. Every AI call runs on ILMU models, in Malaysia, with
+  the no-capture header on every request.
 
 ## Deploy (Azure App Service, spec §16.8)
 
@@ -46,31 +50,37 @@ the demo workspace is the only one served.
 The deployed demo workspace starts empty. To load the verified public
 judgments into it, pick ONE of these on your machine:
 
-**Option A — seed a local database, then upload it via Kudu/FTP** (no
-case files ever travel through the repo):
-1. ` .venv/Scripts/python scripts/seed_demo.py "Case Files Public" `
+**Option A — seed a local database, then upload it via Kudu** (no case
+files ever travel through the repo). This is how the live demo was loaded:
+1. ` .venv/Scripts/python scripts/seed_demo.py "Case Files Public" --db data/seed/anv.db `
    (runs the real pipeline: catchword + AI tags, embeddings; needs
-   `ILMU_API_KEY` in `.env`)
-2. The seeded database is `data/demo-seed.db` (a fresh file — the
-   script refuses any database holding real-workspace rows).
-3. Upload **only** `data/demo-seed.db` to `/home/data/anv.db` on the
-   App Service (Kudu console: `https://anv-app.scm.azurewebsites.net`
-   → Debug console), after backing up the existing one, **plus
-   `data/demo/files/`** to `/home/data/demo/files/`.
-4. Restart the app; verify `/api/demo/tags` lists the topic tags.
+   `ILMU_API_KEY` in `.env`; refuses a database holding real-workspace
+   rows). PDFs land beside it in `data/seed/data/demo/files/` — the app
+   always reads files from `<database folder>/data/<workspace>/files/`.
+2. Zip the **contents** of `data/seed/` (`anv.db` + `data/`). Check the
+   database is in `journal_mode=DELETE` and no `-wal`/`-shm` files exist.
+3. Stop the app. Kudu (`https://anv-app.scm.azurewebsites.net`) → File
+   Manager → `/home/data/` → drop the zip on "Drag a Zip File here to
+   extract". This **replaces the whole database, both workspaces** — never
+   do it once the real workspace is in use.
+4. Start the app; verify `/api/demo/documents` lists the judgments.
+
+**App settings and Git Bash:** set paths such as `ANV_DATA_DIR=/home/data`
+in the Azure portal, or run `az` with `MSYS_NO_PATHCONV=1` — Git Bash on
+Windows otherwise rewrites `/home/data` to `C:/Program Files/Git/home/data`
+(this happened on 6 Dec: the app then kept its data in temporary storage).
 
 **Option B — seed on the server with the API key** (the pre-processed
 demo of §8.10: everything is computed once, browsing costs nothing):
 1. Set `ILMU_API_KEY` in App settings (already set).
 2. From a machine with the repo and Azure CLI:
    `az webapp ssh -g rg-anv -n anv-app` (or Kudu bash), then inside:
-   `python scripts/seed_demo.py "Case Files Public" --live` — requires
+   `python scripts/seed_demo.py "Case Files Public" --db /home/data/anv.db` — requires
    copying the case files to the server first via Kudu upload.
 3. Verify `/api/demo/search?q=bail` returns results.
 
-Option A is safer (no real files on the server long-term); Option B
-gives the full pre-processed demo (embeddings + AI tags) that §8.10
-specifies for judging. Either way, **never commit the case files**.
+Option A is safer (no case files on the server beyond the demo's own
+public judgments). Either way, **never commit the case files**.
 
 ## Local development
 
