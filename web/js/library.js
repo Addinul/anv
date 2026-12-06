@@ -1,36 +1,119 @@
-/* Library screen: tag tree (the folders, §16.1) + tag views. */
+/* Library screen: judgment list with topic/court/year/language filters
+   (R20) + tag views. Selection lives in the hash (#/library?tag=3&tag=7). */
 
 import { api } from "./api.js";
 
-export async function renderLibrary(screen) {
+const FACETS = ["topic", "court", "year", "language"];
+const LANGUAGES = { en: "English", ms: "Bahasa Malaysia" };
+
+export async function renderLibrary(screen, params) {
+  const selected = new Set(params.getAll("tag").map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0));
+
   screen.innerHTML = `
     <h1>Library</h1>
-    <p class="sub">Your files live here — a file can sit in many places at
-      once. Tags are the folders.</p>
-    <div id="tagtree" class="tagtree"></div>`;
-  const tree = screen.querySelector("#tagtree");
+    <p class="sub" id="doccount"></p>
+    <div class="searchbar">
+      <input id="q" type="search" autocomplete="off"
+             placeholder="Search the library…">
+      <button class="btn primary" id="go">Search</button>
+    </div>
+    <div id="filters"></div>
+    <div id="doclist" class="doclist"></div>`;
+
+  const input = screen.querySelector("#q");
+  const run = () => {
+    const q = input.value.trim();
+    if (q) location.hash = `#/research?q=${encodeURIComponent(q)}`;
+  };
+  screen.querySelector("#go").onclick = run;
+  input.onkeydown = (e) => { if (e.key === "Enter") run(); };
+
   try {
-    const tags = await api("/tags");
-    if (!tags.length) {
-      tree.innerHTML =
-        '<div class="empty">No tags yet — upload and read files first.</div>';
-      return;
-    }
-    const facets = {};
-    for (const t of tags) {
-      (facets[t.facet] = facets[t.facet] || []).push(t);
-    }
-    tree.innerHTML = Object.entries(facets).map(([facet, list]) => `
+    const [tags, docs] = await Promise.all([
+      api("/tags"),
+      api(selected.size
+        ? `/documents?${[...selected].map((id) => `tag=${id}`).join("&")}`
+        : "/documents"),
+    ]);
+    renderFilters(screen.querySelector("#filters"), tags, selected);
+    renderDocs(screen.querySelector("#doclist"), docs, screen);
+  } catch (err) {
+    screen.querySelector("#doclist").innerHTML =
+      `<div class="error">${esc(err.message)}</div>`;
+  }
+}
+
+function renderFilters(el, tags, selected) {
+  const facetTags = FACETS
+    .map((f) => [f, tags.filter((t) => t.facet === f)])
+    .filter(([, list]) => list.some((t) => chipLabel(t) && t.count > 0));
+
+  const chip = (t, child) => {
+    const isSel = selected.has(t.id);
+    const children = child ? [] : tags.filter(
+      (c) => c.parent_id === t.id && c.count > 0);
+    return `
+      <span class="tagchip${isSel ? " chip-selected" : ""}${child ? " chip-child" : ""}"
+            role="button" tabindex="0" data-id="${t.id}">
+        ${esc(chipLabel(t))} <span class="count">${t.count}</span>
+      </span>
+      ${isSel ? children.map((c) => chip(c, true)).join("") : ""}`;
+  };
+
+  el.innerHTML = facetTags.map(([facet, list]) => {
+    const tops = list.filter((t) => !t.parent_id && t.count > 0);
+    return `
       <div class="facet">
         <div class="facet-name">${esc(facet)}</div>
-        ${list.map((t) => `
-          <a class="tagchip" href="#/library/tag/${t.id}">
-            ${esc(t.name)} <span class="count">${t.count}</span>
-          </a>`).join("")}
-      </div>`).join("");
-  } catch (err) {
-    tree.innerHTML = `<div class="error">${esc(err.message)}</div>`;
+        ${tops.map((t) => chip(t)).join("")}
+      </div>`;
+  }).join("") + (selected.size
+    ? '<a href="#/library" class="clearlink">Clear filters</a>'
+    : "");
+
+  el.querySelectorAll(".tagchip").forEach((c) => {
+    const id = Number(c.dataset.id);
+    const toggle = () => {
+      const next = new Set(selected);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      const qs = [...next].map((n) => `tag=${n}`).join("&");
+      location.hash = next.size ? `#/library?${qs}` : "#/library";
+    };
+    c.onclick = toggle;
+    c.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault(); toggle();
+      }
+    };
+  });
+}
+
+function chipLabel(t) {
+  if (t.facet === "language") {
+    return LANGUAGES[String(t.name).trim().toLowerCase()] ?? String(t.name);
   }
+  return t.name;
+}
+
+function renderDocs(el, docs, screen) {
+  const count = screen.querySelector("#doccount");
+  count.textContent = docs.length === 1
+    ? "1 document" : `${docs.length} documents`;
+  if (!docs.length) {
+    el.innerHTML = '<div class="empty">No documents match these filters.</div>';
+    return;
+  }
+  el.innerHTML = docs.map((d) => `
+    <div class="card clickable" onclick="location.hash='#/doc/${d.document_id}'">
+      <h3>${esc(d.case_name || "")}</h3>
+      <div class="meta">${esc([d.court, d.decision_date].filter(Boolean).join(" · "))}</div>
+      ${d.summary ? `<div class="meta">${esc(d.summary)}</div>` : ""}
+      ${(d.topics || []).length
+        ? `<div class="card-tags">${d.topics.map((t) =>
+            `<span class="srcchip">${esc(t)}</span>`).join("")}</div>`
+        : ""}
+    </div>`).join("");
 }
 
 export async function renderTagView(screen, tagId) {

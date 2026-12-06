@@ -15,7 +15,8 @@ wsLabel.textContent = WS;
 
 const routes = [
   { hash: "#/inbox", render: () => renderInbox(screen) },
-  { hash: "#/library", render: (rest) => renderLibrary(screen) },
+  { hash: "#/library", render: (id, focus, params) =>
+      renderLibrary(screen, params) },
   { hash: "#/library/tag/:id", render: (id) => renderTagView(screen, id) },
   { hash: "#/research", render: (rest) => renderResearch(screen, rest) },
   { hash: "#/doc/:id", render: (id) => renderCard(screen, id) },

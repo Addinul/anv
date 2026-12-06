@@ -5,11 +5,33 @@ User tag edits are never overwritten by later reader runs (§16.1).
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+import re
+
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.params import Body
 
 from anv.reader.tags import ensure_tag, tag_document, untag_document
 from anv.store import Store, WORKSPACES, fetch_scoped
+
+_TOPIC_SEP = "\x1f"
+
+
+def _library_row(r) -> dict:
+    """One document for the Library list: year, short summary and up to
+    2 topic tag names."""
+    date = r["decision_date"] or ""
+    year = re.search(r"\d{4}", date)
+    summary = (r["summary"] or "")[:160]
+    topics = (r["topics"] or "").split(_TOPIC_SEP)[:2]
+    return {
+        "document_id": r["id"],
+        "case_name": r["case_name"] or r["original_name"],
+        "court": r["court"],
+        "decision_date": r["decision_date"],
+        "year": int(year.group(0)) if year else None,
+        "summary": summary,
+        "topics": topics,
+    }
 
 
 def make_router(store: Store) -> APIRouter:
@@ -35,6 +57,45 @@ def make_router(store: Store) -> APIRouter:
         return [{"id": r["id"], "facet": r["facet"], "name": r["name"],
                  "parent_id": r["parent_id"], "count": r["count"]}
                 for r in rows]
+
+    @api.get("/{workspace}/documents")
+    def documents(workspace: str,
+                  tag: list[int] = Query(default=[])):
+        """Library list (R20): processed documents, newest decision
+        first, optionally filtered to documents carrying ALL the given
+        tags (AND)."""
+        _check(workspace)
+        where = ["d.workspace_id = ?",
+                 "d.status IN ('processed', 'indexed')"]
+        # SELECT binds: topic separator + subquery workspace, then the
+        # WHERE params, then the AND-filter's tag ids and HAVING count
+        params: list = [_TOPIC_SEP, workspace, workspace]
+        if tag:
+            placeholders = ",".join("?" * len(tag))
+            where.append(
+                f"d.id IN (SELECT document_id FROM document_tags"
+                f" WHERE tag_id IN ({placeholders})"
+                f" GROUP BY document_id HAVING COUNT(DISTINCT tag_id) = ?)")
+            params += list(tag)
+            params.append(len(tag))
+        with store.connect() as db:
+            rows = db.execute(
+                "SELECT d.id, d.original_name, j.case_name, j.court,"
+                " j.decision_date, j.summary,"
+                " (SELECT GROUP_CONCAT(t.name, ?)"
+                "  FROM tags t JOIN document_tags dt ON dt.tag_id = t.id"
+                "  WHERE t.workspace_id = ? AND dt.document_id = d.id"
+                "    AND t.facet = 'topic') AS topics"
+                " FROM documents d LEFT JOIN judgments j"
+                " ON j.document_id = d.id"
+                f" WHERE {' AND '.join(where)}",
+                params).fetchall()
+        # year desc (nulls last), then case_name — decision dates are not
+        # a fixed format, so the year is extracted in Python, not SQL
+        results = [_library_row(r) for r in rows]
+        results.sort(key=lambda d: (d["year"] is None, -(d["year"] or 0),
+                                    d["case_name"]))
+        return results
 
     @api.get("/{workspace}/tags/{tag_id}/documents")
     def tag_documents(workspace: str, tag_id: int):

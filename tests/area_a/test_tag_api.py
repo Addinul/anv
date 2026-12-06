@@ -105,3 +105,63 @@ def test_tag_scoped_by_workspace(client, store):
     r = client.get("/api/real/tags", cookies={"anv_session": token})
     assert r.status_code == 200 and r.json() == []
     del os.environ["OWNER_PASSWORD_HASH"]
+
+
+# -- R20: library document list --------------------------------------------
+
+def test_library_documents_list(processed, client):
+    """The list contains the processed doc with its topics."""
+    store, doc_id = processed
+    r = client.get("/api/demo/documents")
+    assert r.status_code == 200
+    docs = r.json()
+    assert [d["document_id"] for d in docs] == [doc_id]
+    doc = docs[0]
+    assert doc["case_name"]
+    assert doc["summary"] == doc["summary"][:160]
+    assert isinstance(doc["topics"], list) and len(doc["topics"]) <= 2
+
+
+def test_library_documents_filter_by_tag(processed, client):
+    """?tag= with a tag the doc carries returns it; one it doesn't
+    returns empty; multiple tags AND."""
+    store, doc_id = processed
+    tags = client.get("/api/demo/tags").json()
+    carried = [t for t in tags if t["count"] == 1][0]["id"]
+    absent = client.post(f"/api/demo/documents/{doc_id}/tags",
+                         json={"facet": "mine", "name": "Absent"}
+                         ).json()[0]["id"]
+    r = client.get(f"/api/demo/documents?tag={carried}")
+    assert [d["document_id"] for d in r.json()] == [doc_id]
+    r = client.get(f"/api/demo/documents?tag={carried}&tag={absent}")
+    assert r.json() == []
+    # AND: both carried tags
+    other = [t for t in tags if t["count"] == 1 and t["id"] != carried][0]["id"]
+    r = client.get(f"/api/demo/documents?tag={carried}&tag={other}")
+    assert [d["document_id"] for d in r.json()] == [doc_id]
+
+
+def test_library_documents_scoped_by_workspace(processed, client):
+    """The demo workspace never returns real-workspace rows."""
+    store, doc_id = processed
+    with store.connect(write=True) as db:
+        cur = db.execute(
+            "INSERT INTO documents (workspace_id, kind, original_name,"
+            " sha256, status) VALUES ('real', 'judgment', 'x.pdf',"
+            " 'deadbeef', 'processed')")
+        real_id = cur.lastrowid
+    r = client.get("/api/demo/documents")
+    ids = [d["document_id"] for d in r.json()]
+    assert real_id not in ids and doc_id in ids
+
+
+def test_library_documents_only_processed(client, store):
+    """Inbox-only documents are not listed."""
+    data = (FIXTURES / "s01_reported_mlj_star_pages.pdf").read_bytes()
+    with store.connect(write=True) as db:
+        doc_id = insert_document(db, store, "demo", "inbox.pdf", data)
+    r = client.get("/api/demo/documents")
+    assert all(d["document_id"] != doc_id for d in r.json())
+
+
+
