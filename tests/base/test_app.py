@@ -27,3 +27,13 @@ def test_static_shell_served(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "ANV" in r.text
+
+
+def test_static_files_revalidate(client):
+    """Claude clean-up: browsers must re-check the app's JS/CSS on every
+    load (no-cache + ETag), or an iPhone keeps an old screen after a
+    deploy. API responses are untouched."""
+    for path in ("/", "/js/app.js", "/css/anv.css"):
+        r = client.get(path)
+        assert r.status_code == 200
+        assert r.headers.get("cache-control") == "no-cache", path

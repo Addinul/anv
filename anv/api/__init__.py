@@ -109,6 +109,17 @@ def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
             return JSONResponse(status_code=503, content={"ok": False})
         return {"ok": True}
 
+    @app.middleware("http")
+    async def static_revalidate(request: Request, call_next):
+        """Claude clean-up: the app shell (HTML/JS/CSS) is re-checked on
+        every load — 'no-cache' still allows a cheap 304 via the ETag — so
+        a phone never keeps an old screen after a deploy."""
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/") \
+                and request.url.path != "/healthz":
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     if WEB_DIR.exists():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
 
