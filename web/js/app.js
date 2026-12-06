@@ -88,11 +88,21 @@ function setActiveNav() {
   }
 }
 
+/* Design refresh: every landed screen settles in with one short
+   ease-out (.screen-in). Retriggered per route by dropping the class,
+   forcing a reflow, re-adding it. */
+function settle() {
+  screen.classList.remove("screen-in");
+  void screen.offsetWidth;
+  screen.classList.add("screen-in");
+}
+
 async function route() {
   setActiveNav();
   const parsed = parseHash();
   if (!parsed) {
     screen.innerHTML = '<div class="empty">Not found.</div>';
+    settle();
     return;
   }
   const { route: r, m, params } = parsed;
@@ -107,6 +117,7 @@ async function route() {
     screen.innerHTML =
       `<div class="empty error">${escapeHtml(err.message)}</div>`;
   }
+  settle();
 }
 
 // Exposed for today.js: the quill + "Catching up…" while Today loads

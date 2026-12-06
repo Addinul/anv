@@ -1,4 +1,10 @@
 /* ANV — calm, premium, iPhone-sized. No build step. */
+/* Design refresh (7 Dec, impeccable pass): one token block at the root
+   (no raw hex in the rules), restructured into one section per concern,
+   a :focus-visible ring for keyboard users, and a wider brass for AA
+   contrast on small text. The look is unchanged — same "chambers" world
+   (warm paper, ink, navy, brass, serif headings). */
+
 :root {
   /* Claude polish (7 Dec): light "chambers" look. Warm paper, ink, one
      deep-navy accent and a brass highlight; serif headings. */
@@ -6,14 +12,25 @@
   --bg-raised: #fffdf8;
   --bg-hover: #efe9dd;
   --line: #e2dacb;
+  --line-soft: #efe8da;            /* hairlines inside grouped lists */
   --fg: #1f2430;
-  --muted: #6b6558;
+  --fg-soft: #4a463e;              /* body notes that aren't muted */
+  --muted: #6b6558;                /* 5.2:1+ on paper and raised */
   --accent: #1e3a5f;
+  --accent-deep: #16304f;          /* pressed primary */
   --accent-soft: rgba(30, 58, 95, 0.08);
-  --brass: #a8823a;
+  --accent-ink: #1e3a5f;           /* quill SVG fill == accent */
+  --brass: #a8823a;                /* decorative brass, 3.5:1 (large/bold only) */
+  --brass-ink: #8a6a30;            /* AA brass for small text/icons */
+  --brass-line: #8a6a30;
+  --badge-empty-bg: #ece7dc;
+  --badge-empty-fg: #9a9284;
   --ok: #2f7d4f;
   --warn: #a8651e;
   --danger: #a33a2f;
+  --loader-track: #e9e2d4;
+  --skel-a: #ebe4d6;
+  --skel-b: #f5f0e6;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(60,45,20,0.06), 0 8px 24px rgba(60,45,20,0.07);
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -29,6 +46,30 @@ body {
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
+
+/* -- keyboard focus --------------------------------------------------- */
+/* Inputs and links used to show focus as a 1px border-color shift only.
+   Now every interactive element gets the same navy ring; mouse users
+   never see it (:focus-visible only). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.searchbar input:focus-visible, .askbar input:focus-visible,
+.landing .login input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+input:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* -- browser surfaces -------------------------------------------------- */
+::selection { background: var(--accent-soft); color: var(--accent); }
 
 .app { display: flex; min-height: 100vh; }
 
@@ -62,7 +103,7 @@ body {
   line-height: 1.45; text-align: center; }
 .demo-banner b { color: var(--accent); }
 .demo-banner a { color: var(--accent); }
-.screen { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+.screen { max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; }
 .screen h1 { font: 600 26px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: -0.01em; }
 .screen h2 { font: 600 18px/1.3 var(--serif); margin: 0; }
 .screen .sub { color: var(--muted); margin: 0 0 22px; font-size: 14px; }
@@ -85,7 +126,7 @@ body {
 }
 .btn:hover { border-color: var(--accent); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.primary:hover { background: #16304f; }
+.btn.primary:hover { background: var(--accent-deep); }
 .btn.subtle { background: transparent; color: var(--muted); }
 .btn:disabled { opacity: .5; cursor: default; }
 
@@ -153,10 +194,6 @@ body {
 .card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .doclist .card h3 { margin: 0 0 4px; font-size: 15px; line-height: 1.35; }
 .doclist .card .meta + .meta { margin-top: 6px; }
-@media (max-width: 700px) {
-  .filters .tagchip { padding: 6px 10px; }       /* thumb-sized */
-  .filters .facet-name { width: 100%; margin-bottom: 2px; }
-}
 
 /* -- Runs on ILMU panel ----------------------------------------------------- */
 .tablewrap { overflow-x: auto; margin-bottom: 18px; }
@@ -181,7 +218,6 @@ body {
 .brief .prop { margin-bottom: 14px; }
 .brief .prop-text { font-weight: 600; }
 .brief .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 700px) { .brief .columns { grid-template-columns: 1fr; } }
 .brief .col h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted);
                   text-transform: uppercase; letter-spacing: .06em; }
 .srcchip {
@@ -201,7 +237,8 @@ body {
 /* -- states ---------------------------------------------------------------- */
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
 .pill { font-size: 11.5px; border-radius: 999px; padding: 2px 9px;
-        border: 1px solid var(--line); color: var(--muted); }
+        border: 1px solid var(--line); color: var(--muted);
+        background: var(--bg-raised); }
 .pill.ok { color: var(--ok); border-color: var(--ok); }
 .pill.warn { color: var(--warn); border-color: var(--warn); }
 .error { color: var(--danger); font-size: 13.5px; }
@@ -213,31 +250,52 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* -- landing / login -------------------------------------------------------- */
-.landing { text-align: center; padding: 60px 20px; }
-.landing h1 { font-size: 30px; margin-bottom: 8px; }
-.landing p { color: var(--muted); max-width: 460px; margin: 0 auto 24px; }
+/* The first screen a judge sees — same chambers world, fuller commit. */
+.landing {
+  max-width: 440px; margin: 0 auto; padding: 64px 20px 40px; text-align: center;
+}
+.landing .landing-mark { font: 700 46px/1 var(--serif);
+  letter-spacing: .1em; color: var(--accent); margin: 0 0 6px; }
+.landing .eyebrow {
+  text-transform: uppercase; letter-spacing: .12em; font-size: 11.5px;
+  color: var(--brass-ink); font-weight: 600; margin: 0 0 20px;
+}
+.landing p.lede { color: var(--muted); font: 15.5px/1.6 var(--font);
+  max-width: 400px; margin: 0 auto 14px; }
 .landing .actions { display: flex; gap: 12px; justify-content: center; }
+.landing .actions .btn { min-height: 44px; padding: 10px 20px; font-size: 14.5px; }
+.landing .runs { font-size: 13px; color: var(--brass-ink); margin: 24px 0 0; }
+.landing .runs a { color: var(--brass-ink); text-decoration: none;
+  border-bottom: 1px solid var(--brass-line); padding-bottom: 1px; }
+.landing .runs a:hover { color: var(--accent); border-color: var(--accent); }
+.landing .login { margin-top: 36px; }
+.landing .login-label { display: block; margin-bottom: 8px; font-weight: 600;
+  font-size: 13.5px; }
+.landing .login form {
+  display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+}
+.landing .login input {
+  background: var(--bg-raised); border: 1px solid var(--line);
+  border-radius: 10px; color: var(--fg); font: 15px var(--font);
+  padding: 10px 12px; outline: none; min-width: 0;
+}
+.landing .login .btn { min-height: 44px; }
+.landing .login .error { margin-top: 8px; }
 
 /* -- iPhone sizing ----------------------------------------------------------- */
 @media (max-width: 700px) {
   .app { flex-direction: column; }
-  .sidebar {
-    width: auto; height: auto; position: static;
-    flex-direction: row; align-items: center; gap: 10px;
-    padding: 10px 14px; border-right: none; border-bottom: 1px solid var(--line);
-  }
-  .sidebar-foot { margin: 0 0 0 auto; }
-  .nav { flex-direction: row; gap: 4px; }
-  .nav a { padding: 7px 10px; font-size: 14px; }
-  .screen { padding: 16px 14px 80px; }
+  .sidebar { display: none; }              /* tabs replace it on a phone */
+  .screen { padding: 12px 14px calc(84px + env(safe-area-inset-bottom)); }
   .brand-sub { display: none; }
+  .landing { padding: 36px 20px 32px; }
+  .landing .landing-mark { font-size: 38px; }
 }
 
 /* -- Today (Claude polish, 7 Dec) ------------------------------------------ */
-.screen { max-width: 960px; }
 .today-hero { padding: 18px 0 8px; }
 .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 11.5px;
-  color: var(--brass); margin: 0 0 6px; font-weight: 600; }
+  color: var(--brass-ink); margin: 0 0 6px; font-weight: 600; }
 .screen h1.display { font-size: 36px; margin-bottom: 10px; }
 .assistant { font-size: 17px; line-height: 1.6; max-width: 680px; margin: 0 0 20px; }
 .assistant b { color: var(--accent); font-weight: 600; }
@@ -265,7 +323,7 @@ body {
 .event { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 9px 0;
   border-top: 1px solid var(--line); }
 .event:first-child { border-top: none; }
-.event-when { color: var(--brass); font-weight: 600; font-size: 13.5px; }
+.event-when { color: var(--brass-ink); font-weight: 600; font-size: 13.5px; }
 .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 12px; margin-bottom: 28px; }
 .folder { position: relative; display: flex; flex-direction: column; gap: 4px;
@@ -278,21 +336,21 @@ body {
 .folder-icon::before { content: ""; position: absolute; left: 0; top: -5px; width: 13px;
   height: 7px; border-radius: 3px 3px 0 0; background: var(--accent); }
 .folder-name { font: 600 16px/1.3 var(--serif); }
-.folder-count { color: var(--brass); font-size: 12.5px; font-weight: 600; }
+.folder-count { color: var(--brass-ink); font-size: 12.5px; font-weight: 600; }
 .folder-subs { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .section-head h2 { font-size: 20px; }
 .digest { margin-bottom: 24px; }
 .digest-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .digest-text { white-space: pre-wrap; font: 13.5px/1.55 var(--font); background: var(--bg);
   border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0 0; }
-.pill { background: var(--bg-raised); }
 @media (max-width: 700px) {
+  .filters .tagchip { padding: 6px 10px; }       /* thumb-sized */
+  .filters .facet-name { width: 100%; margin-bottom: 2px; }
   .today-grid { grid-template-columns: 1fr; }
   .screen h1.display { font-size: 30px; }
   .askbar { flex-direction: column; }
+  .brief .columns { grid-template-columns: 1fr; }
   .event { grid-template-columns: 1fr; gap: 2px; }
-  .nav { overflow-x: auto; align-items: center; scrollbar-width: none; }
-  .nav a { white-space: nowrap; }
   .section-head { flex-direction: column; gap: 2px; }
 }
 
@@ -303,7 +361,7 @@ body {
 .anv-loader { display: flex; flex-direction: column; align-items: center;
   gap: 8px; padding: 30px 0 10px; }
 .anv-loader-bar { width: 240px; max-width: 70vw; height: 3px;
-  border-radius: 2px; background: #e9e2d4; position: relative;
+  border-radius: 2px; background: var(--loader-track); position: relative;
   overflow: visible; }
 .anv-loader-fill { position: absolute; left: 0; top: 0; height: 3px;
   border-radius: 2px; background: var(--accent);
@@ -338,8 +396,8 @@ body {
 
 /* -- UI refresh (7 Dec): skeleton screens ----------------------------- */
 .sk { border-radius: 6px; height: 11px;
-  background: linear-gradient(90deg, #ebe4d6 0%, #f5f0e6 40%,
-    #ebe4d6 80%); background-size: 300% 100%;
+  background: linear-gradient(90deg, var(--skel-a) 0%, var(--skel-b) 40%,
+    var(--skel-a) 80%); background-size: 300% 100%;
   animation: shim 1.4s linear infinite; }
 @keyframes shim { from { background-position: 100% 0; }
   to { background-position: -50% 0; } }
@@ -351,11 +409,11 @@ body {
   border: 1px solid var(--line); border-radius: var(--radius);
   padding: 14px; }
 .skel-row { display: flex; gap: 12px; align-items: center;
-  padding: 10px 0; border-top: 1px solid #efe8da; }
+  padding: 10px 0; border-top: 1px solid var(--line-soft); }
 .skel-row:first-child { border-top: 0; }
 .skel-ic { width: 36px; height: 36px; border-radius: 10px; flex: none;
-  background: linear-gradient(90deg, #ebe4d6 0%, #f5f0e6 40%,
-    #ebe4d6 80%); background-size: 300% 100%;
+  background: linear-gradient(90deg, var(--skel-a) 0%, var(--skel-b) 40%,
+    var(--skel-a) 80%); background-size: 300% 100%;
   animation: shim 1.4s linear infinite; }
 .skel-body { flex: 1; min-width: 0; }
 .skel-body .sk + .sk { margin-top: 8px; }
@@ -370,10 +428,6 @@ body {
   padding: 4px 0 4px 12px; margin: 12px 0; }
 
 /* -- UI refresh (7 Dec): phone navigation ----------------------------- */
-@media (max-width: 700px) {
-  .sidebar { display: none; }              /* tabs replace it on a phone */
-  .app { flex-direction: column; }
-}
 .phone-bar { display: none; }
 @media (max-width: 700px) {
   .phone-bar { display: flex; align-items: center; gap: 8px;
@@ -392,7 +446,6 @@ body {
   .phone-bar .phone-status svg { flex: none; }
   .phone-bar .phone-status span { white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; }
-  .screen { padding-top: 12px; }
 }
 .tabbar { display: none; }
 @media (max-width: 700px) {
@@ -409,7 +462,6 @@ body {
     background: transparent; }
   .tabbar a.active { color: var(--accent); }
   .tabbar a.active .mark { background: var(--accent); }
-  .screen { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 
 /* -- UI refresh (7 Dec): Today hub ------------------------------------ */
@@ -434,10 +486,10 @@ body {
 .tiles a:hover { border-color: var(--accent); }
 .tiles .num { font: 600 28px/1.1 var(--serif); }
 .tiles .num.navy { color: var(--accent); }
-.tiles .num.brass { color: #8a6a2e; }
+.tiles .num.brass { color: var(--brass-ink); }
 .tiles .num.warn { color: var(--warn); }
 .tiles .lbl { font-size: 13px; }
-.today-note { margin: 10px 0 0; color: #4a463e; font-size: 14px; }
+.today-note { margin: 10px 0 0; color: var(--fg-soft); font-size: 14px; }
 .listrows { margin-top: 16px; border-top: 1px solid var(--line); }
 .listrow { display: flex; align-items: center; width: 100%; min-height: 48px;
   padding: 0 2px; border: 0; border-bottom: 1px solid var(--line);
@@ -466,16 +518,26 @@ body {
   font-size: 12.5px; font-weight: 600; display: flex; align-items: center;
   justify-content: center; padding: 0 6px; box-sizing: border-box; }
 .fgroup.has .badge { background: var(--accent); color: #fff; }
-.fgroup.empty .badge { background: #ece7dc; color: #9a9284; }
+.fgroup.empty .badge { background: var(--badge-empty-bg); color: var(--badge-empty-fg); }
 .fgroup .gh .arrow { color: var(--muted); width: 14px; text-align: center; }
-.fgroup .it { padding: 10px 14px; border-top: 1px solid #efe8da; }
+.fgroup .it { padding: 10px 14px; border-top: 1px solid var(--line-soft); }
 .fgroup .it a { color: var(--fg); text-decoration: none; }
 .fgroup .it a:hover .it-name { color: var(--accent); }
 .fgroup .it .it-name { font-weight: 500; }
 .fgroup .it .it-sub { color: var(--muted); font-size: 12.5px; }
+
+/* -- route transition ------------------------------------------------- */
+/* One authored moment (craft floor): each screen settles into place
+   with a single short ease-out; skeleton shows are exempt so loads
+   don't double-animate. Reduced motion: nothing moves. */
+.screen-in { animation: screenIn .28s cubic-bezier(.2, .7, .2, 1); }
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .anv-loader *, .quill-wig-g, .sk, .skel-ic, .fade {
+  .anv-loader *, .quill-wig-g, .sk, .skel-ic, .fade, .screen-in {
     animation: none !important; }
   .anv-loader-msgs span:first-child { opacity: 1; }
 }
-

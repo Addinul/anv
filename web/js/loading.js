@@ -28,7 +28,7 @@ export function loader(messages) {
     <div class="anv-loader-fill"></div>
     <svg class="anv-loader-quill" viewBox="0 0 34 34" aria-hidden="true">
       <g class="anv-loader-wig"><g transform="translate(2 32) scale(.36)">
-        <path d="${QUILL_PATH}" fill="#1e3a5f"/>
+        <path d="${QUILL_PATH}" fill="var(--accent)"/>
       </g></g>
     </svg>
   </div>
