@@ -294,3 +294,75 @@ def test_ai_tags_reuse_and_canonical_courts(seeded, fake_client):
     second_call = fake_client.calls[-1]
     prompt = json.dumps(second_call.kwargs.get("messages", []))
     assert "Criminal Law" in prompt
+
+
+def _doc_tags(store, doc_id):
+    with store.connect() as db:
+        return {(r["facet"], r["name"]) for r in db.execute(
+            "SELECT t.facet, t.name FROM document_tags dt"
+            " JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ?",
+            (doc_id,))}
+
+
+def test_year_and_language_come_from_the_reader(seeded, fake_client):
+    """Claude clean-up: year and language tags come from the reader's
+    decision date and language for every document (catchword ones too),
+    never from the AI's guess; AI judge tags are dropped."""
+    store, files = seeded
+    s01 = files["s01_reported_mlj_star_pages.pdf"]
+    s02 = files["s02_mlju_paragraphs.pdf"]
+    pipeline = _pipeline(store, fake_client)
+    pipeline.process("demo", s01)               # catchwords, no AI call
+    fake_client.chat_response = fake_client._chat_response(json.dumps({
+        "tags": [
+            {"facet": "year", "name": "2001", "confidence": 0.9},
+            {"facet": "language", "name": "en", "confidence": 0.9},
+            {"facet": "judge", "name": "Unknown", "confidence": 0.9},
+            {"facet": "topic", "name": "Fictional Area", "confidence": 0.9},
+        ]}))
+    pipeline.process("demo", s02)
+    t01, t02 = _doc_tags(store, s01), _doc_tags(store, s02)
+    assert ("year", "2099") in t01 and ("language", "English") in t01
+    assert ("year", "2099") in t02
+    assert ("language", "English and Bahasa Malaysia") in t02
+    assert ("year", "2001") not in t02           # AI year ignored
+    assert not any(f == "judge" for f, _ in t02)
+
+
+def test_ai_topics_split_on_any_separator_and_skip_proceedings(
+        seeded, fake_client):
+    """'A > B' becomes a parent chain; a proceeding type ("Appeal",
+    "Revision", "Application") is never a topic level."""
+    store, files = seeded
+    s02 = files["s02_mlju_paragraphs.pdf"]
+    fake_client.chat_response = fake_client._chat_response(json.dumps({
+        "tags": [
+            {"facet": "topic", "name": "Fictional Area > Fictional Issue",
+             "confidence": 0.9},
+            {"facet": "topic", "name": "Fictional Appeal > Other Issue",
+             "confidence": 0.9},
+        ]}))
+    _pipeline(store, fake_client).process("demo", s02)
+    with store.connect() as db:
+        rows = db.execute(
+            "SELECT t.name, p.name AS parent FROM tags t"
+            " LEFT JOIN tags p ON p.id = t.parent_id"
+            " WHERE t.workspace_id = 'demo' AND t.facet = 'topic'"
+        ).fetchall()
+    pairs = {(r["name"], r["parent"]) for r in rows}
+    assert ("Fictional Issue", "Fictional Area") in pairs
+    assert ("Other Issue", None) in pairs
+    assert not any(">" in n for n, _ in pairs)
+    assert not any("Appeal" in n for n, _ in pairs)
+
+
+def test_prompt_lists_full_topic_paths(seeded, fake_client):
+    """Existing topics reach the model as full paths, so it never
+    returns a fragment that becomes a duplicate top-level tag."""
+    store, files = seeded
+    pipeline = _pipeline(store, fake_client)
+    pipeline.process("demo", files["s01_reported_mlj_star_pages.pdf"])
+    pipeline.process("demo", files["s02_mlju_paragraphs.pdf"])
+    prompt = json.dumps(fake_client.calls[-1].kwargs.get("messages", []))
+    assert "Civil Procedure > Judgments > Setting Aside > Fraud" in prompt \
+        or "Civil Procedure > Judgments > Setting aside > Fraud" in prompt
