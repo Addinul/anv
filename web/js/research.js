@@ -1,6 +1,37 @@
-/* Research screen: search + brief with source chips + outline copy. */
+/* Research screen: search + brief with source chips + outline copy.
+   While the brief is prepared the question sits in a navy chat bubble,
+   the quill-on-ink-line loader runs and a skeleton of the brief shimmers
+   underneath (SkelResearch.dc.html). */
 
 import { api } from "./api.js";
+import { loader } from "./loading.js";
+
+const BRIEF_MSGS = ["Searching your files…", "Pulling the exact quotes…",
+                    "Writing your brief…"];
+
+/* The skeleton of the brief: title bar, paragraph lines and two quote
+   blocks with a brass left border and a pill-shaped citation. */
+function briefSkeleton() {
+  return `
+  <div class="skel-brief" aria-hidden="true">
+    <div class="sk" style="width:60%;height:16px"></div>
+    <div class="sk" style="width:100%"></div>
+    <div class="sk" style="width:94%"></div>
+    <div class="sk" style="width:70%"></div>
+    <div class="skel-quote">
+      <div class="sk" style="width:96%"></div>
+      <div class="sk" style="width:80%"></div>
+      <div class="sk" style="width:38%;height:18px;border-radius:999px"></div>
+    </div>
+    <div class="sk" style="width:100%"></div>
+    <div class="sk" style="width:88%"></div>
+    <div class="skel-quote">
+      <div class="sk" style="width:90%"></div>
+      <div class="sk" style="width:66%"></div>
+      <div class="sk" style="width:44%;height:18px;border-radius:999px"></div>
+    </div>
+  </div>`;
+}
 
 export async function renderResearch(screen) {
   screen.innerHTML = `
@@ -35,8 +66,9 @@ export async function renderBrief(screen, question) {
       <input id="q" type="search" value="${escAttr(question)}" autocomplete="off">
       <button class="btn primary" id="go">Search</button>
     </div>
-    <div id="brief" class="brief"><span class="spinner"></span>
-      Preparing the brief…</div>`;
+    <div class="qbubble">${esc(question)}</div>
+    <div id="loader">${loader(BRIEF_MSGS)}</div>
+    <div id="brief" class="skel-card">${briefSkeleton()}</div>`;
 
   const input = screen.querySelector("#q");
   screen.querySelector("#go").onclick = () => {
@@ -53,8 +85,10 @@ export async function renderBrief(screen, question) {
                      body: JSON.stringify({ question }) }),
       api(`/search?q=${encodeURIComponent(question)}`),
     ]);
+    screen.querySelector("#loader").remove();
     renderBriefInto(briefEl, brief, hits, question);
   } catch (err) {
+    screen.querySelector("#loader").remove();
     briefEl.innerHTML = `<div class="error">${esc(err.message)}</div>`;
   }
 }
@@ -72,7 +106,7 @@ function renderBriefInto(el, brief, hits, question) {
     </div>`;
 
   el.innerHTML = `
-    <div class="card">
+    <div class="card fade">
       <h3>Research brief — ${esc(question)}</h3>
       <div class="dbblock">From your library:
         <b>${hits.length}</b> matching files</div>
@@ -88,10 +122,10 @@ function renderBriefInto(el, brief, hits, question) {
           `<span class="pill">${esc(n.case_name)} · cited ${n.cited}×</span>`
         ).join(" ")}</div>` : ""}
     </div>
-    <div class="prop">
+    <div class="prop fade">
       ${(brief.principles || []).map(item).join("")}
     </div>
-    <div class="columns">
+    <div class="columns fade">
       <div class="col"><h4>${esc(brief.columns.for)}</h4>
         ${(brief.for || []).map(item).join("") ||
           '<div class="empty">—</div>'}</div>

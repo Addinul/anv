@@ -104,7 +104,7 @@ def build_today(db, workspace_id: str, *, now: datetime | None = None,
         or now - timedelta(hours=24)
     new_rows = db.execute(
         "SELECT d.id, d.original_name, d.sender, d.status, d.created_at,"
-        " j.case_name, j.citation, j.summary, j.ai_summary FROM"
+        " d.doc_type, j.case_name, j.citation, j.summary, j.ai_summary FROM"
         " documents d"
         " LEFT JOIN judgments j ON j.document_id = d.id"
         " WHERE d.workspace_id = ? AND d.created_at > ?"
@@ -141,10 +141,12 @@ def build_today(db, workspace_id: str, *, now: datetime | None = None,
             "document_id": r["id"],
             "name": mask_ids(r["case_name"] or r["original_name"]),
             "citation": r["citation"], "status": r["status"],
+            # for the "New since" page's fold-out headings (UI refresh)
+            "doc_type": r["doc_type"],
             # R21: the AI summary first, else the publisher's
             "summary": (mask_ids(r["ai_summary"] or r["summary"] or "")
                         or None),
-        } for r in new_rows[:6]],
+        } for r in new_rows[:50]],
         "new_topics": topics, "senders": senders,
         "upcoming": upcoming, "proposed_events": proposed,
         "library_count": total, "waiting_count": waiting,

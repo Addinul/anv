@@ -2,6 +2,7 @@
    Every number shown was written to the database by the ilmu wrapper. */
 
 import { api } from "./api.js";
+import { loader } from "./loading.js";
 
 const TZ = "Asia/Kuala_Lumpur";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -31,7 +32,7 @@ function num(v) {
 export async function renderIlmu(screen) {
   screen.innerHTML = `
     <h1>Runs on ILMU</h1>
-    <div id="panel"><span class="spinner"></span> Loading…</div>`;
+    <div id="panel">${loader("Loading the call log…")}</div>`;
   const panel = screen.querySelector("#panel");
   try {
     const data = await api("/ai-calls");

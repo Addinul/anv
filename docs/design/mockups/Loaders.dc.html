@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feather pen loaders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap">
+<style>
+body{margin:0}
+.wrap{width:1330px;height:520px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;background:#f6f3ec;color:#1f2430;font:15px/1.5 Inter,system-ui,sans-serif;padding:20px;box-sizing:border-box}
+.cell{background:#fffdf8;border:1px solid #e2dacb;border-radius:16px;padding:22px;display:flex;flex-direction:column}
+.serif{font-family:"Source Serif 4",Georgia,serif;font-weight:600}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2e;font-weight:600}
+.desc{font-size:13.5px;color:#6b6558;margin:4px 0 0}
+/* 1: logo writes its own wave */
+.w1 .ink{stroke-dasharray:100;animation:ink1 2.4s ease-in-out infinite}
+.w1 .pen{animation:pen1 2.4s ease-in-out infinite}
+@keyframes ink1{0%{stroke-dashoffset:100;opacity:1}70%{stroke-dashoffset:0;opacity:1}90%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:100;opacity:0}}
+@keyframes pen1{0%{transform:translate(16px,100px) rotate(0)}17%{transform:translate(30px,96px) rotate(-4deg)}35%{transform:translate(46px,103px) rotate(3deg)}52%{transform:translate(64px,99px) rotate(-3deg)}70%{transform:translate(100px,102px) rotate(2deg)}85%{transform:translate(100px,90px) rotate(0)}100%{transform:translate(16px,100px) rotate(0)}}
+/* 2: writes lines of a page */
+.w2 .pen{animation:pen2 3.6s linear infinite}
+.w2 .l{stroke-dasharray:80;stroke-dashoffset:80}
+.w2 .l1{animation:l1 3.6s linear infinite}.w2 .l2{animation:l2 3.6s linear infinite}.w2 .l3{animation:l3 3.6s linear infinite}
+@keyframes pen2{0%{transform:translate(20px,44px)}28%{transform:translate(100px,44px)}32%{transform:translate(20px,62px)}60%{transform:translate(100px,62px)}64%{transform:translate(20px,80px)}82%{transform:translate(72px,80px)}94%{transform:translate(72px,80px)}100%{transform:translate(20px,44px)}}
+@keyframes l1{0%{stroke-dashoffset:80;opacity:1}28%{stroke-dashoffset:0}92%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes l2{0%,32%{stroke-dashoffset:80;opacity:1}60%{stroke-dashoffset:0}92%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes l3{0%,64%{stroke-dashoffset:80;opacity:1}82%{stroke-dashoffset:28}92%{stroke-dashoffset:28;opacity:1}100%{stroke-dashoffset:28;opacity:0}}
+/* 3: small pen + ink bar + changing words */
+.w3 .bar{width:240px;height:3px;border-radius:2px;background:#e9e2d4;position:relative;overflow:visible}
+.w3 .fill{position:absolute;left:0;top:0;height:3px;border-radius:2px;background:#1e3a5f;animation:fill3 6s ease-in-out infinite}
+.w3 .mini{position:absolute;top:-30px;width:34px;height:34px;animation:mini3 6s ease-in-out infinite}
+@keyframes fill3{0%{width:0}30%{width:35%}65%{width:70%}95%{width:96%}100%{width:96%}}
+@keyframes mini3{0%{left:-6px}30%{left:calc(35% - 6px)}65%{left:calc(70% - 6px)}95%,100%{left:calc(96% - 6px)}}
+.w3 .msgs{position:relative;height:22px;width:260px;text-align:center;font-size:14px;color:#1f2430}
+.w3 .msgs span{position:absolute;left:0;right:0;opacity:0;animation:msg 6s infinite}
+.w3 .msgs span:nth-child(2){animation-delay:2s}.w3 .msgs span:nth-child(3){animation-delay:4s}
+@keyframes msg{0%{opacity:0;transform:translateY(4px)}6%,28%{opacity:1;transform:none}34%,100%{opacity:0}}
+.mini .pen3{animation:wig 0.5s ease-in-out infinite alternate;transform-origin:0 34px}
+@keyframes wig{from{transform:rotate(-6deg)}to{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div class="wrap">
+
+  <div class="cell">
+    <div class="lbl">Option 1 · Your logo, writing</div>
+    <div class="stage w1">
+      <svg width="200" height="200" viewBox="0 0 120 120" role="img" aria-label="Loading">
+        <path class="ink" d="M16 100 C26 92 36 106 46 103 S 62 94 72 100 S 90 106 100 102" fill="none" stroke="#1f2430" stroke-width="2.4" stroke-linecap="round" pathLength="100"/>
+        <g class="pen"><g transform="scale(.82)">
+          <path d="M0 0 C18 -28 40 -58 82 -80 C86 -64 76 -48 60 -40 L68 -38 C56 -26 40 -20 26 -18 L32 -14 C22 -8 12 -4 0 0 Z" fill="#1f2430"/>
+          <path d="M3 -4 C24 -28 48 -54 78 -76" fill="none" stroke="#fffdf8" stroke-width="2"/>
+          <path d="M44 -52 L36 -60 M30 -36 L22 -42" stroke="#fffdf8" stroke-width="1.6"/>
+        </g></g>
+      </svg>
+      <div class="serif" style="font-size:18px">Reading your files…</div>
+    </div>
+    <p class="desc">Your feather, redrawn so it can move. The pen glides and draws the wave under it, the ink fades, and it starts again. Used full size for page loads.</p>
+  </div>
+
+  <div class="cell">
+    <div class="lbl">Option 2 · Writing a page</div>
+    <div class="stage w2">
+      <svg width="200" height="160" viewBox="0 0 120 100" role="img" aria-label="Loading">
+        <rect x="10" y="22" width="100" height="74" rx="6" fill="#f6f3ec" stroke="#e2dacb"/>
+        <path class="l l1" d="M20 44 L100 44" stroke="#6b6558" stroke-width="2.2" stroke-linecap="round" pathLength="80"/>
+        <path class="l l2" d="M20 62 L100 62" stroke="#6b6558" stroke-width="2.2" stroke-linecap="round" pathLength="80"/>
+        <path class="l l3" d="M20 80 L100 80" stroke="#6b6558" stroke-width="2.2" stroke-linecap="round" pathLength="80"/>
+        <g class="pen"><g transform="scale(.5)">
+          <path d="M0 0 C18 -28 40 -58 82 -80 C86 -64 76 -48 60 -40 L68 -38 C56 -26 40 -20 26 -18 L32 -14 C22 -8 12 -4 0 0 Z" fill="#1e3a5f"/>
+          <path d="M3 -4 C24 -28 48 -54 78 -76" fill="none" stroke="#fffdf8" stroke-width="2.4"/>
+        </g></g>
+      </svg>
+      <div class="serif" style="font-size:18px">Preparing the brief…</div>
+    </div>
+    <p class="desc">The pen fills a small page line by line. Reads as "ANV is writing for you", so it suits Research, where the wait is longest.</p>
+  </div>
+
+  <div class="cell">
+    <div class="lbl">Option 3 · Pen on a progress line</div>
+    <div class="stage w3">
+      <div style="height:40px"></div>
+      <div class="bar"><div class="fill"></div>
+        <svg class="mini" viewBox="0 0 34 34" aria-hidden="true"><g class="pen3"><g transform="translate(2 32) scale(.36)">
+          <path d="M0 0 C18 -28 40 -58 82 -80 C86 -64 76 -48 60 -40 L68 -38 C56 -26 40 -20 26 -18 L32 -14 C22 -8 12 -4 0 0 Z" fill="#1e3a5f"/>
+        </g></g></svg>
+      </div>
+      <div class="msgs"><span>Reading 12 judgments…</span><span>Finding the exact quotes…</span><span>Writing your brief…</span></div>
+    </div>
+    <p class="desc">A small pen inks a line across, while the words say what ANV is doing right now. Small enough to sit on top of a skeleton screen.</p>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

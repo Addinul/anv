@@ -116,6 +116,17 @@ def test_build_today_counts_and_scoping(seeded):
     assert "991231" not in blob and "[IC]" in blob
 
 
+def test_new_files_carry_doc_type(seeded):
+    """The "New since" page folds files out under headings by doc_type,
+    so every new_files item must carry it (UI refresh, 7 Dec)."""
+    with seeded.connect() as db:
+        t = build_today(db, "demo", now=NOW)
+    assert len(t["new_files"]) == 5
+    assert all("doc_type" in f for f in t["new_files"])
+    # rows without a doc_type must surface as None, not be dropped
+    assert t["new_files"][0]["doc_type"] is None
+
+
 def test_since_defaults_to_last_digest(seeded):
     with seeded.connect(write=True) as db:
         db.execute("INSERT INTO digests (workspace_id, slot, at) VALUES"

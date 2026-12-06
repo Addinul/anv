@@ -2,9 +2,10 @@
    to displayed text via [IC]/[passport] markers in the reader output. */
 
 import { api } from "./api.js";
+import { loader } from "./loading.js";
 
 export async function renderCard(screen, id) {
-  screen.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  screen.innerHTML = `<div class="empty">${loader("Opening the file…")}</div>`;
   try {
     const card = await api(`/documents/${id}`);
     screen.innerHTML = `
@@ -46,16 +47,13 @@ export async function renderCard(screen, id) {
       <div class="card">
         <h3>Cited in your library</h3>
         ${card.cites.map((c) => `
-          <div class="meta clickable"
-               style="cursor:pointer"
-               onclick="location.hash='#/doc/${c.document_id}'">
-            ${esc(c.case_name)} ${esc(c.citation || "")}</div>`).join("")
+          <a class="meta clickable" href="#/doc/${c.document_id}">
+            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")
           || '<span class="meta">—</span>'}
         <h3 style="margin-top:12px">Cited by (in your library)</h3>
         ${card.cited_by.map((c) => `
-          <div class="meta" style="cursor:pointer"
-               onclick="location.hash='#/doc/${c.document_id}'">
-            ${esc(c.case_name)} ${esc(c.citation || "")}</div>`).join("")
+          <a class="meta clickable" href="#/doc/${c.document_id}">
+            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")
           || '<span class="meta">—</span>'}
       </div>
 
@@ -70,7 +68,7 @@ export async function renderCard(screen, id) {
 }
 
 export async function renderViewer(screen, id, focus) {
-  screen.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  screen.innerHTML = `<div class="empty">${loader("Opening the file…")}</div>`;
   try {
     const rows = await api(`/documents/${id}/passages`);
     let card = null;
