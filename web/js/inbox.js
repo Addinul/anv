@@ -2,6 +2,7 @@
    and indexed automatically (Claude clean-up, 6 Dec). */
 
 import { api } from "./api.js";
+import { loader, quillWig, skeletonRows } from "./loading.js";
 
 export async function renderInbox(screen) {
   screen.innerHTML = `
@@ -15,7 +16,7 @@ export async function renderInbox(screen) {
       <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
     </div>
     <div id="uplist"></div>
-    <div id="inbox-list"></div>`;
+    <div id="inbox-list">${skeletonRows(2)}</div>`;
 
   const dz = screen.querySelector("#dropzone");
   const file = screen.querySelector("#file");
@@ -39,7 +40,7 @@ export async function renderInbox(screen) {
     if (!files.length) return;
     const fd = new FormData();
     for (const f of files) fd.append("files", f);
-    uplist.innerHTML = '<span class="spinner"></span> Uploading…';
+    uplist.innerHTML = loader("Uploading…");
     let docs;
     try {
       docs = await api("/inbox", { method: "POST", body: fd });
@@ -83,7 +84,7 @@ function docRow(name, label) {
 
 function setPill(row, status, busy) {
   const pill = row.querySelector(".pill");
-  pill.innerHTML = (busy ? '<span class="spinner"></span> ' : "") +
+  pill.innerHTML = (busy ? quillWig() + " " : "") +
     esc(STATUS_LABELS[status] || status);
   pill.className = "pill " + (status === "indexed" ? "ok"
     : ["needs_ocr", "needs_review", "failed"].includes(status) ? "warn" : "");

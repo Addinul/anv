@@ -2,6 +2,7 @@
    (R20) + tag views. Selection lives in the hash (#/library?tag=3&tag=7). */
 
 import { api } from "./api.js";
+import { skeletonRows } from "./loading.js";
 
 const FACETS = ["topic", "court", "year", "language"];
 const LANGUAGES = { en: "English", ms: "Bahasa Malaysia" };
@@ -29,7 +30,7 @@ export async function renderLibrary(screen, params) {
       <summary>Filters${selected.size ? ` · ${selected.size} on` : ""}</summary>
       <div id="filters" class="filters"></div>
     </details>
-    <div id="doclist" class="doclist"></div>`;
+    <div id="doclist" class="doclist">${skeletonRows(3)}</div>`;
   // open on wide screens; on a phone the list comes first (Claude polish)
   const box = screen.querySelector("#filterbox");
   box.open = selected.size > 0 || window.matchMedia("(min-width: 700px)").matches;

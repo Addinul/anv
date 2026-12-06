@@ -46,3 +46,17 @@ export function quillWig() {
   </g></g>
 </svg>`;
 }
+
+/* Skeleton rows for the Library and Inbox lists while they load:
+   icon square + two shimmering lines, inside a card. */
+export function skeletonRows(n = 3) {
+  const rows = Array.from({ length: n }, () => `
+    <div class="skel-row">
+      <div class="skel-ic"></div>
+      <div class="skel-body">
+        <div class="sk" style="width:65%"></div>
+        <div class="sk" style="width:40%"></div>
+      </div>
+    </div>`).join("");
+  return `<div class="skel-card" aria-hidden="true">${rows}</div>`;
+}

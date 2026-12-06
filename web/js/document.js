@@ -2,9 +2,10 @@
    to displayed text via [IC]/[passport] markers in the reader output. */
 
 import { api } from "./api.js";
+import { loader } from "./loading.js";
 
 export async function renderCard(screen, id) {
-  screen.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  screen.innerHTML = `<div class="empty">${loader("Opening the file…")}</div>`;
   try {
     const card = await api(`/documents/${id}`);
     screen.innerHTML = `
@@ -70,7 +71,7 @@ export async function renderCard(screen, id) {
 }
 
 export async function renderViewer(screen, id, focus) {
-  screen.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  screen.innerHTML = `<div class="empty">${loader("Opening the file…")}</div>`;
   try {
     const rows = await api(`/documents/${id}/passages`);
     let card = null;

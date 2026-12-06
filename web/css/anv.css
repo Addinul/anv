@@ -359,6 +359,15 @@ body {
   animation: shim 1.4s linear infinite; }
 .skel-body { flex: 1; min-width: 0; }
 .skel-body .sk + .sk { margin-top: 8px; }
+/* Research skeleton (SkelResearch.dc.html): bubble, brief, quote blocks */
+.qbubble { background: var(--accent); color: #fff;
+  border-radius: 14px 14px 4px 14px; padding: 12px 14px; margin: 0 0 0 40px;
+  max-width: 560px; }
+.skel-brief { display: flex; flex-direction: column; }
+.skel-brief .sk { margin-top: 9px; }
+.skel-brief .sk:first-child { margin-top: 0; }
+.skel-quote { border-left: 3px solid var(--brass);
+  padding: 4px 0 4px 12px; margin: 12px 0; }
 
 /* -- UI refresh (7 Dec): phone navigation ----------------------------- */
 @media (max-width: 700px) {
