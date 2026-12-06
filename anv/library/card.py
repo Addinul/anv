@@ -332,11 +332,14 @@ class Brief:
         """Cited but unmatched (§14.3): what to download next."""
         with self.store.connect() as db:
             rows = db.execute(
-                "SELECT c.cited_name, c.cited_citation, COUNT(*) AS times"
-                " FROM citations c"
+                # Claude polish: one row per case (the same case cited
+                # under two citations was listed twice)
+                "SELECT MIN(c.cited_name) AS cited_name,"
+                " MAX(c.cited_citation) AS cited_citation,"
+                " COUNT(*) AS times FROM citations c"
                 " JOIN documents d ON d.id = c.from_document_id"
                 " WHERE d.workspace_id = ? AND c.matched_document_id IS NULL"
-                " GROUP BY c.cited_name, c.cited_citation"
+                " GROUP BY LOWER(TRIM(c.cited_name))"
                 " ORDER BY times DESC LIMIT 5",
                 (workspace_id,)).fetchall()
         return [{"case_name": r["cited_name"],
