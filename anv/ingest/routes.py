@@ -97,12 +97,20 @@ def make_router(store: Store) -> APIRouter:
             raise HTTPException(404, "unknown workspace")
         with store.connect() as db:
             rows = fetch_scoped(db, "documents", workspace,
-                                where="status != 'indexed'",
+                                # Claude polish: a letter, notice or
+                                # appointment is done once read ('processed'
+                                # is its final state; only judgments get
+                                # indexed), so it leaves the Inbox
+                                where="status != 'indexed' AND NOT ("
+                                      "status = 'processed' AND doc_type IN"
+                                      " ('hearing_notice','appointment',"
+                                      "'client_letter','other_legal'))",
                                 order="created_at DESC")
         return [{
             "document_id": r["id"], "original_name": r["original_name"],
             "status": r["status"],
             "flags": r["flags_json"] or None,
+            "doc_type": r["doc_type"],
         } for r in rows]
 
     @api.get("/{workspace}/documents/{document_id}/pdf")

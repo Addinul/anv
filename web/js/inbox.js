@@ -142,7 +142,10 @@ async function refreshList(listEl) {
           the PDF</a></div>`);
       }
       // a file left half-done (phone slept, network dropped) can finish
-      if (d.status === "inbox" || d.status === "processed") {
+      if (d.doc_type === "unrelated") {
+        // Claude polish: read and set aside, nothing left to finish
+        row.querySelector(".pill").textContent = "not a legal document · kept out of the library";
+      } else if (d.status === "inbox" || d.status === "processed") {
         const btn = document.createElement("button");
         btn.className = "btn";
         btn.textContent = "Finish";
