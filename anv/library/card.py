@@ -55,8 +55,8 @@ class FileCard:
         with self.store.connect() as db:
             doc = db.execute(
                 "SELECT d.id, d.status, j.case_name, j.citation, j.court,"
-                " j.decision_date, j.summary FROM documents d"
-                " LEFT JOIN judgments j ON j.document_id = d.id"
+                " j.decision_date, j.summary, j.ai_summary FROM documents"
+                " d LEFT JOIN judgments j ON j.document_id = d.id"
                 " WHERE d.id = ? AND d.workspace_id = ?",
                 (document_id, workspace_id)).fetchone()
             if not doc:
@@ -95,6 +95,7 @@ class FileCard:
             "court": doc["court"],
             "decision_date": doc["decision_date"],
             "summary": doc["summary"],
+            "ai_summary": doc["ai_summary"],
             "status": doc["status"],
             "tags": [{"id": t["id"], "facet": t["facet"], "name": t["name"],
                       "parent_id": t["parent_id"]} for t in tags],

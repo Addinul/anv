@@ -89,6 +89,7 @@ export async function renderToday(screen) {
         <a class="row-link" href="#/doc/${Number(f.document_id)}">
           <span class="row-title">${esc(f.name)}</span>
           ${f.citation ? `<span class="row-meta">${esc(f.citation)}</span>` : ""}
+          ${f.summary ? `<span class="row-meta">${esc(f.summary)}</span>` : ""}
         </a>`).join("")
     : `<p class="quiet">No new files ${esc(since(t.since))}.</p>`;
 

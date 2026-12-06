@@ -25,11 +25,13 @@ _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def _library_row(r) -> dict:
-    """One document for the Library list: year, short summary and up to
-    2 topic tag names."""
+    """One document for the Library list: year, short summary (R21: the
+    AI summary first, else the publisher's) and up to 2 topic tag
+    names."""
     date = r["decision_date"] or ""
     year = re.search(r"\d{4}", date)
-    summary = (r["summary"] or "")[:160]
+    # R21: ai_summary first, else the publisher's summary
+    summary = (r["ai_summary"] or r["summary"] or "")[:160]
     topics = (r["topics"] or "").split(_TOPIC_SEP)[:2]
     # Claude polish: "High Court · Kuala Lumpur", not the raw header
     court = r["court"]
@@ -388,7 +390,7 @@ def make_router(store: Store) -> APIRouter:
         with store.connect() as db:
             rows = db.execute(
                 "SELECT d.id, d.original_name, j.case_name, j.court,"
-                " j.decision_date, j.summary,"
+                " j.decision_date, j.summary, j.ai_summary,"
                 " (SELECT GROUP_CONCAT(t.name, ?)"
                 "  FROM tags t JOIN document_tags dt ON dt.tag_id = t.id"
                 "  WHERE t.workspace_id = ? AND dt.document_id = d.id"

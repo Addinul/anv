@@ -20,10 +20,17 @@ export async function renderCard(screen, id) {
           '<span class="meta">none yet</span>'}</div>
       </div>
 
+      ${card.ai_summary ? `
       <div class="card">
-        <h3>Summary</h3>
-        <div>${esc(card.summary || "—")}</div>
-      </div>
+        <h3>AI summary · check it against the judgment</h3>
+        <div>${esc(card.ai_summary)}</div>
+      </div>` : ""}
+
+      ${card.summary ? `
+      <div class="card">
+        <h3>Headnote (publisher's summary)</h3>
+        <div>${esc(card.summary)}</div>
+      </div>` : ""}
 
       <div class="card">
         <h3>Authority for</h3>

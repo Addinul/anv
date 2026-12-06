@@ -285,10 +285,17 @@ class Store:
         # events.summary only inside the reader's client path, so a
         # database that had never read a client document crashed the
         # agenda and the .ics feed — now the column is ensured on every
-        # startup instead (review fix 1).
-        cols = {r[1] for r in db.execute("PRAGMA table_info(events)")}
-        if "summary" not in cols:
+        # startup instead (review fix 1). R21 adds judgments.ai_summary
+        # the same way, so existing databases upgrade at startup.
+        events_cols = {r[1] for r in
+                       db.execute("PRAGMA table_info(events)")}
+        if "summary" not in events_cols:
             db.execute("ALTER TABLE events ADD COLUMN summary TEXT")
+        judgment_cols = {r[1] for r in
+                         db.execute("PRAGMA table_info(judgments)")}
+        if "ai_summary" not in judgment_cols:
+            db.execute(
+                "ALTER TABLE judgments ADD COLUMN ai_summary TEXT")
 
     # -- workspace guards ---------------------------------------------------
 

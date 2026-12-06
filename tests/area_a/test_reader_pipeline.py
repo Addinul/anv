@@ -290,9 +290,12 @@ def test_ai_tags_reuse_and_canonical_courts(seeded, fake_client):
             " '%efiling%'").fetchone()["c"]
         assert efiling == 0, "eFILING topic dropped"
 
-    # the second prompt saw the existing topic from the first run
-    second_call = fake_client.calls[-1]
-    prompt = json.dumps(second_call.kwargs.get("messages", []))
+    # the second TAGS prompt saw the existing topic from the first run
+    # (R21: the summary call may follow the tags call — match by content)
+    tags_calls = [c for c in fake_client.calls
+                  if "suggest library tags" in json.dumps(
+                      c.kwargs.get("messages", []))]
+    prompt = json.dumps(tags_calls[-1].kwargs.get("messages", []))
     assert "Criminal Law" in prompt
 
 
@@ -363,7 +366,10 @@ def test_prompt_lists_full_topic_paths(seeded, fake_client):
     pipeline = _pipeline(store, fake_client)
     pipeline.process("demo", files["s01_reported_mlj_star_pages.pdf"])
     pipeline.process("demo", files["s02_mlju_paragraphs.pdf"])
-    prompt = json.dumps(fake_client.calls[-1].kwargs.get("messages", []))
+    tags_calls = [c for c in fake_client.calls
+                  if "suggest library tags" in json.dumps(
+                      c.kwargs.get("messages", []))]
+    prompt = json.dumps(tags_calls[-1].kwargs.get("messages", []))
     assert "Civil Procedure > Judgments > Setting Aside > Fraud" in prompt \
         or "Civil Procedure > Judgments > Setting aside > Fraud" in prompt
 
