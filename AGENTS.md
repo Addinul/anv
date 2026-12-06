@@ -19,6 +19,11 @@ Every ILMUcode session in this repo reads this first. The approved design is
 
 ## Working rules
 
+- **Skills: use only this repo's `skills/` folder.** Never load global or user-level skills (e.g.
+  `fable-playbook`, `impeccable`, `design-taste-*`, `high-end-visual-design`, `redesign-*`, `brag*`):
+  they belong to other projects, cost tokens and pull work off the brief. This file and
+  `docs/reviews/claude-review.md` are the working method here.
+
 - **Solo build first (§17, 5 Dec night update):** until Wave 1 works end to end, seat 1 (Addin)
   builds every area alone — A → B → D in phases, one ILMUcode session per phase, Claude reviews
   between phases. Teammates collect public judgments (`docs/demo-sources.md`). Work goes straight
