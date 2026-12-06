@@ -17,10 +17,12 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 @pytest.fixture()
 def seeded(store):
-    """Upload s01 and s02 (which cites s01) into the demo workspace."""
+    """Upload s01, s02, s05 and s06 into the demo workspace (s02, s05
+    and s06 have no catchwords — the AI-tag path)."""
     files = {}
     for name in ("s01_reported_mlj_star_pages.pdf",
                  "s02_mlju_paragraphs.pdf",
+                 "s05_mlju_fully_bm.pdf",
                  "s06_court_portal_footer.pdf"):
         data = (FIXTURES / name).read_bytes()
         with store.connect(write=True) as db:
@@ -214,3 +216,81 @@ def test_masked_prompt_no_ic_in_ai_call(seeded, fake_client):
         assert not re.search(r"\d{6}\s*-\s*\d{2}\s*-\s*\d{4}", content), \
             "IC number leaked into the prompt"
         assert "[IC]" in content or "IC" not in content
+
+
+def test_ai_tags_reuse_and_canonical_courts(seeded, fake_client):
+    """R19: case-insensitive tag reuse, canonical courts, facet filters.
+
+    s02 gets topic 'criminal law' + court 'Mahkamah Tinggi Malaya
+    Temerloh'; s06 then gets topic 'Criminal Law' (same tag reused, not
+    a second one), court 'High Court of Malaya at Temerloh' (same
+    canonical pair), a case number and an 'eFILING' topic — both
+    dropped by the filters. The second prompt carries the existing
+    topic from the first run."""
+    store, files = seeded
+    s02 = files["s02_mlju_paragraphs.pdf"]
+    s06 = files["s06_court_portal_footer.pdf"]
+    pipeline = ReaderPipeline(store, IlmuWrapper(fake_client, store,
+                                                 "demo"))
+
+    fake_client.chat_response = fake_client._chat_response(json.dumps({
+        "tags": [
+            {"facet": "topic", "name": "criminal law",
+             "confidence": 0.9},
+            {"facet": "court", "name": "Mahkamah Tinggi Malaya Temerloh",
+             "confidence": 0.9},
+        ]}))
+    pipeline.process("demo", s02)
+
+    fake_client.chat_response = fake_client._chat_response(json.dumps({
+        "tags": [
+            {"facet": "topic", "name": "Criminal Law",
+             "confidence": 0.9},
+            {"facet": "court", "name": "High Court of Malaya at Temerloh",
+             "confidence": 0.9},
+            {"facet": "case", "name": "WA-42H-16-07/2025",
+             "confidence": 0.9},
+            {"facet": "topic", "name": "eFILING",
+             "confidence": 0.9},
+        ]}))
+    pipeline.process("demo", s06)
+
+    with store.connect() as db:
+        topic_rows = db.execute(
+            "SELECT t.id, t.name FROM tags t"
+            " WHERE t.workspace_id = 'demo' AND t.facet = 'topic'"
+            " AND LOWER(t.name) = 'criminal law'").fetchall()
+        assert len(topic_rows) == 1, \
+            "one reusable topic tag, not one per spelling"
+        criminal_id = topic_rows[0]["id"]
+        linked = db.execute(
+            "SELECT COUNT(DISTINCT document_id) c FROM document_tags"
+            " WHERE tag_id = ?", (criminal_id,)).fetchone()["c"]
+        assert linked == 2, "both documents carry the same topic tag"
+
+        court_rows = db.execute(
+            "SELECT t.id, t.name, t.parent_id FROM tags t"
+            " WHERE t.workspace_id = 'demo' AND t.facet = 'court'"
+            " AND t.name = 'High Court'").fetchall()
+        assert len(court_rows) == 1, "one canonical High Court tag"
+        high_id = court_rows[0]["id"]
+        place_rows = db.execute(
+            "SELECT name FROM tags WHERE parent_id = ?"
+            " AND LOWER(name) = 'temerloh'", (high_id,)).fetchall()
+        assert len(place_rows) == 1, "one 'Temerloh' child"
+
+        case_tags = db.execute(
+            "SELECT COUNT(*) c FROM tags t"
+            " WHERE t.workspace_id = 'demo' AND t.facet = 'case'"
+        ).fetchone()["c"]
+        assert case_tags == 0, "case facet dropped"
+        efiling = db.execute(
+            "SELECT COUNT(*) c FROM tags t"
+            " WHERE t.workspace_id = 'demo' AND LOWER(t.name) LIKE"
+            " '%efiling%'").fetchone()["c"]
+        assert efiling == 0, "eFILING topic dropped"
+
+    # the second prompt saw the existing topic from the first run
+    second_call = fake_client.calls[-1]
+    prompt = json.dumps(second_call.kwargs.get("messages", []))
+    assert "Criminal Law" in prompt

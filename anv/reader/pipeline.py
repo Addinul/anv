@@ -12,6 +12,7 @@ across an AI call.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -32,8 +33,6 @@ From the text below, suggest library tags for what is missing.
 Facets and their forms:
 - topic: short hierarchical area of law, e.g. the area named in the
   document's own catchwords or subject matter
-- case: short case name (omit parties' citation)
-- person: judges or counsel mentioned (facet "judge" takes precedence)
 - court: the court
 - year: decision year as text
 - statute: statutes mentioned, in the form "<Act> s <number>"
@@ -41,11 +40,27 @@ Facets and their forms:
 - language: "ms", "en" or "mixed"
 
 Return JSON: {"tags": [{"facet": "...", "name": "...", "confidence": 0.0}]}
-Only include tags you are confident about (confidence >= 0.6). Maximum 8.
+Only include tags you are confident about (confidence >= 0.6).
 Never suggest tags for legal topics not evidenced in the text.
 
 Text (already masked of personal IDs):
 """
+
+
+def _tag_filter(tag: dict) -> bool:
+    """R19 facet filters: drop junk the model returns on portal files."""
+    facet = tag.get("facet")
+    name = (tag.get("name") or "").strip()
+    if facet in ("case", "person"):
+        return False
+    if facet == "judge" and re.search(
+            r"court|mahkamah|tinggi", name, re.IGNORECASE):
+        return False
+    if re.search(r"efiling|serial|^bahasa|^language|"
+                 r"document verification|\d{2,}[-/(]", name,
+                 re.IGNORECASE):
+        return False
+    return True
 
 
 class ReaderPipeline:
@@ -90,9 +105,10 @@ class ReaderPipeline:
 
         # LLM tags only when catchwords are missing (§15.1: most MLJU and
         # portal files) or the layout is generic (§18 fallback fields).
-        ai_tags = self._ai_tags(reading) if not reading.catchwords else []
+        ai_tags = self._ai_tags(workspace_id, reading) \
+            if not reading.catchwords else []
         if reading.layout == "generic":
-            ai_tags = ai_tags or self._ai_tags(reading)
+            ai_tags = ai_tags or self._ai_tags(workspace_id, reading)
 
         with self.store.connect(write=True) as db:
             self._write_rows(db, workspace_id, document_id, reading, ai_tags)
@@ -109,9 +125,36 @@ class ReaderPipeline:
 
     # -- LLM path -----------------------------------------------------------
 
-    def _ai_tags(self, reading: Reading) -> list[dict]:
+    def _ai_tags(self, workspace_id: str, reading: Reading) -> list[dict]:
         """Suggest tags via ilmu-mini-v3.3 JSON mode. ICs masked (§8.1).
-        On AIUnavailable returns [] (tags land later; never blocks)."""
+        On AIUnavailable returns [] (tags land later; never blocks).
+
+        R19: the prompt carries the workspace's existing topic paths so
+        the model reuses them (read connection only — never hold a
+        write transaction across an AI call)."""
+        with self.store.connect() as db:
+            rows = db.execute(
+                "SELECT t.name, p.name AS parent FROM tags t"
+                " LEFT JOIN tags p ON p.id = t.parent_id"
+                " WHERE t.workspace_id = ? AND t.facet = 'topic'",
+                (workspace_id,)).fetchall()
+        existing = []
+        for r in rows:
+            path = f"{r['parent']} > {r['name']}" if r["parent"] \
+                else r["name"]
+            if path not in existing:
+                existing.append(path)
+        existing = existing[:60]
+
+        prompt = TAG_PROMPT
+        if existing:
+            listed = "\n".join(f"  - {e}" for e in existing)
+            prompt += (
+                "\nExisting topics in this library:\n" + listed +
+                "\nReuse one of these when it fits. Otherwise give a new"
+                " English topic as 'Parent > Child'. At most 2 topics."
+                " Topics are areas of law, never document metadata.\n")
+
         snippet = "\n".join(
             p.text for p in reading.passages[:12])[:6000]
         masked = mask_ids(snippet)
@@ -121,7 +164,7 @@ class ReaderPipeline:
                 messages=[
                     {"role": "system",
                      "content": "Return strict JSON only. No prose."},
-                    {"role": "user", "content": TAG_PROMPT + masked},
+                    {"role": "user", "content": prompt + masked},
                 ],
                 response_format={"type": "json_object"},
             )
@@ -133,14 +176,20 @@ class ReaderPipeline:
         except json.JSONDecodeError:
             return []
         tags = data.get("tags", [])
-        valid_facets = {"topic", "case", "person", "court", "year",
+        valid_facets = {"topic", "court", "year",
                         "statute", "judge", "language"}
-        return [t for t in tags
+        kept = [t for t in tags
                 if isinstance(t, dict)
                 and t.get("facet") in valid_facets
                 and isinstance(t.get("name"), str)
-                and t["name"].strip()][:8]
+                and t["name"].strip()]
+        kept = [t for t in kept if _tag_filter(t)]
+        # R19: at most 2 topic tags; overall cap 8
+        topics = [t for t in kept if t["facet"] == "topic"][:2]
+        others = [t for t in kept if t["facet"] != "topic"]
+        return (topics + others)[:8]
 
+    # -- writers ---------------------------------------------------------------
     # -- writers ---------------------------------------------------------------
 
     def _write_rows(self, db: sqlite3.Connection, workspace_id: str,
@@ -170,8 +219,9 @@ class ReaderPipeline:
         self._write_citations(db, workspace_id, document_id, reading)
 
     def _write_tags(self, db, workspace_id, document_id, reading, ai_tags):
-        """Catchword chains become hierarchical topic tags (R6): each
-        segment a child of the previous one."""
+        """R6 + R19: catchword chains and AI 'Parent › Child' topics both
+        become hierarchical topic tags; the court is canonicalised to
+        one level tag with the place as its child."""
         from anv.reader.tags import ensure_tag, tag_document
         parent_id = None
         for catchword in reading.catchwords:
@@ -180,7 +230,44 @@ class ReaderPipeline:
             tag_document(db, document_id, tag_id, source="headnote",
                          confidence=None)
             parent_id = tag_id
+        # AI topics: 'Parent › Child' (or 'Parent / Child') chains
         for t in ai_tags:
+            if t["facet"] != "topic":
+                continue
+            segments = [s.strip() for s in re.split(r"[›/]", t["name"])
+                        if s.strip()]
+            parent_id = None
+            for seg in segments[:3]:
+                tag_id = ensure_tag(db, workspace_id, "topic", seg,
+                                    parent_id=parent_id)
+                tag_document(db, document_id, tag_id, source="ai",
+                             confidence=t.get("confidence"))
+                parent_id = tag_id
+        # court: one canonical level tag, place as its child (R19)
+        from anv.reader.courts import canonical_court
+        court_name = reading.court
+        if not court_name:
+            for t in ai_tags:
+                if t["facet"] == "court":
+                    court_name = t["name"]
+                    break
+        if court_name:
+            canonical = canonical_court(court_name)
+            if canonical:
+                level, place = canonical
+                level_id = ensure_tag(db, workspace_id, "court", level)
+                tag_document(db, document_id, level_id, source="ai",
+                             confidence=None)
+                if place:
+                    place_id = ensure_tag(db, workspace_id, "court", place,
+                                          parent_id=level_id)
+                    tag_document(db, document_id, place_id, source="ai",
+                                 confidence=None)
+        # remaining non-topic, non-court AI tags (year, statute, judge,
+        # language) — the "court" facet is fully handled above
+        for t in ai_tags:
+            if t["facet"] in ("topic", "court"):
+                continue
             tag_id = ensure_tag(db, workspace_id, t["facet"],
                                 t["name"].strip())
             tag_document(db, document_id, tag_id, source="ai",

@@ -110,14 +110,17 @@ def test_search_tag_hits_rank_first(library):
     s = Search(store, IlmuWrapper(fake, store, "demo"))
     hits = s.search("demo", "Fraud")
     assert hits
-    # the first hit's document carries the matching tag
+    # the first hit's document carries the matching *topic* tag (the
+    # "where it lives" facet; court tags from R19 may also be present)
     first_doc = hits[0].document_id
     with store.connect() as db:
-        row = db.execute(
+        rows = db.execute(
             "SELECT t.name FROM document_tags dt JOIN tags t"
-            " ON t.id = dt.tag_id WHERE dt.document_id = ?",
-            (first_doc,)).fetchone()
-    assert row and row["name"].lower().find("fraud") >= 0
+            " ON t.id = dt.tag_id WHERE dt.document_id = ?"
+            " AND t.facet = 'topic'",
+            (first_doc,)).fetchall()
+    assert rows and any(
+        "fraud" in r["name"].lower() for r in rows)
 
 
 def test_search_no_tag_match_still_finds_content(library):

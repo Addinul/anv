@@ -9,20 +9,44 @@ from __future__ import annotations
 import sqlite3
 
 
+def _canonical_new_name(name: str) -> str:
+    """R19: a new tag whose name is all lowercase or ALL UPPERCASE is
+    stored in Title Case; mixed case is kept as given."""
+    stripped = name.strip()
+    if stripped.islower() or stripped.isupper():
+        return stripped.title()
+    return stripped
+
+
 def ensure_tag(db: sqlite3.Connection, workspace_id: str, facet: str,
                name: str, parent_id: int | None = None) -> int:
     """Find or create a tag; returns its id. The unique index is
-    (workspace_id, facet, name, COALESCE(parent_id, 0))."""
+    (workspace_id, facet, name, COALESCE(parent_id, 0)).
+
+    R19: lookup is case-insensitive (LOWER(TRIM(name))) so different
+    spellings of one name reuse a single tag — the first-seen spelling
+    wins. New all-lower/ALL-UPPER names are stored in Title Case.
+    """
     name = name.strip()
     row = db.execute(
         "SELECT id FROM tags WHERE workspace_id = ? AND facet = ? AND"
-        " name = ? AND COALESCE(parent_id, 0) = COALESCE(?, 0)",
-        (workspace_id, facet, name, parent_id)).fetchone()
+        " LOWER(TRIM(name)) = ? AND COALESCE(parent_id, 0) ="
+        " COALESCE(?, 0)",
+        (workspace_id, facet, name.lower(), parent_id)).fetchone()
+    if row:
+        return row["id"]
+    stored = _canonical_new_name(name)
+    # a Title-Cased creation may now collide with an existing tag
+    row = db.execute(
+        "SELECT id FROM tags WHERE workspace_id = ? AND facet = ? AND"
+        " LOWER(TRIM(name)) = ? AND COALESCE(parent_id, 0) ="
+        " COALESCE(?, 0)",
+        (workspace_id, facet, stored.lower(), parent_id)).fetchone()
     if row:
         return row["id"]
     cur = db.execute(
         "INSERT INTO tags (workspace_id, facet, name, parent_id)"
-        " VALUES (?,?,?,?)", (workspace_id, facet, name, parent_id))
+        " VALUES (?,?,?,?)", (workspace_id, facet, stored, parent_id))
     return cur.lastrowid
 
 
