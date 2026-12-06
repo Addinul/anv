@@ -1,4 +1,5 @@
-/* Inbox screen: drag-drop / file-picker upload, then read each file. */
+/* Inbox screen: drag-drop / file-picker upload; each file is then read
+   and indexed automatically (Claude clean-up, 6 Dec). */
 
 import { api } from "./api.js";
 
@@ -39,60 +40,109 @@ export async function renderInbox(screen) {
     const fd = new FormData();
     for (const f of files) fd.append("files", f);
     uplist.innerHTML = '<span class="spinner"></span> Uploading…';
+    let docs;
     try {
-      const docs = await api("/inbox", { method: "POST", body: fd });
-      uplist.innerHTML = "";
-      for (const d of docs) {
-        const row = document.createElement("div");
-        row.className = "card";
-        row.innerHTML = `<h3>${esc(d.original_name)}</h3>
-          <span class="pill">queued</span> <button class="btn">Read</button>`;
-        const btn = row.querySelector("button");
-        btn.onclick = async () => {
-          btn.disabled = true;
-          btn.innerHTML = '<span class="spinner"></span>';
-          try {
-            const result = await api(
-              `/documents/${d.document_id}/read`, { method: "POST" });
-            row.querySelector(".pill").textContent = result.status;
-            row.querySelector(".pill").className =
-              "pill " + (result.status === "processed" ? "ok" : "warn");
-            btn.textContent = "Read again";
-            btn.disabled = false;
-            row.insertAdjacentHTML("beforeend",
-              `<div class="meta">${esc(result.case_name || "")} ·
-                 ${esc(result.citation || "")} ·
-                 ${result.paragraphs} paragraphs</div>`);
-          } catch (err) {
-            btn.textContent = "Retry";
-            btn.disabled = false;
-            row.insertAdjacentHTML("beforeend",
-              `<div class="error">${esc(err.message)}</div>`);
-          }
-        };
-        uplist.appendChild(row);
-      }
+      docs = await api("/inbox", { method: "POST", body: fd });
     } catch (err) {
       uplist.innerHTML = `<div class="error">${esc(err.message)}</div>`;
+      return;
     }
+    uplist.innerHTML = "";
+    const rows = docs.map((d) => {
+      const row = docRow(d.original_name, "queued");
+      uplist.appendChild(row);
+      return row;
+    });
+    // read, then index, one file at a time (Claude clean-up, 6 Dec):
+    // before this the user tapped "Read" per file and nothing ever ran
+    // the embedding step, so uploads stayed half-searchable
+    for (let i = 0; i < docs.length; i++) {
+      await processDoc(docs[i].document_id, rows[i]);
+    }
+    await refreshList(screen.querySelector("#inbox-list"));
   }
 
   await refreshList(screen.querySelector("#inbox-list"));
+}
+
+const STATUS_LABELS = {
+  inbox: "not read yet",
+  processed: "read, not yet searchable",
+  indexed: "ready",
+  needs_ocr: "scanned — OCR is not enabled yet",
+  needs_review: "needs review — text looked like instructions",
+};
+
+function docRow(name, label) {
+  const row = document.createElement("div");
+  row.className = "card";
+  row.innerHTML = `<h3>${esc(name)}</h3>
+    <span class="pill">${esc(label)}</span>`;
+  return row;
+}
+
+function setPill(row, status, busy) {
+  const pill = row.querySelector(".pill");
+  pill.innerHTML = (busy ? '<span class="spinner"></span> ' : "") +
+    esc(STATUS_LABELS[status] || status);
+  pill.className = "pill " + (status === "indexed" ? "ok"
+    : ["needs_ocr", "needs_review", "failed"].includes(status) ? "warn" : "");
+}
+
+// read (reader + tags) then index (embeddings) one document; safe to
+// repeat: reading is idempotent and indexing only touches 'processed'
+async function processDoc(documentId, row) {
+  row.querySelectorAll(".meta, .error, button").forEach((el) => el.remove());
+  try {
+    setPill(row, "reading…", true);
+    const r = await api(`/documents/${documentId}/read`, { method: "POST" });
+    if (r.status !== "processed") {
+      setPill(row, r.status);
+      return r.status;
+    }
+    setPill(row, "making it searchable…", true);
+    await api(`/index?document_id=${documentId}`, { method: "POST" });
+    setPill(row, "indexed");
+    row.insertAdjacentHTML("beforeend",
+      `<div class="meta">${esc(r.case_name || "")}${r.citation
+        ? " · " + esc(r.citation) : ""} · ${r.paragraphs} passages ·
+        <a href="#/doc/${Number(documentId)}">open</a></div>`);
+    return "indexed";
+  } catch (err) {
+    setPill(row, "failed");
+    row.insertAdjacentHTML("beforeend",
+      `<div class="error">${esc(err.message)}</div>`);
+    const retry = document.createElement("button");
+    retry.className = "btn";
+    retry.textContent = "Try again";
+    retry.onclick = () => processDoc(documentId, row);
+    row.appendChild(retry);
+    return "failed";
+  }
 }
 
 async function refreshList(listEl) {
   try {
     const docs = await api("/inbox");
     if (!docs.length) {
-      listEl.innerHTML = `<div class="empty">Inbox is empty.</div>`;
+      listEl.innerHTML = `<div class="empty">Inbox is empty — every file is
+        in the Library.</div>`;
       return;
     }
-    listEl.innerHTML = docs.map((d) => `
-      <div class="card">
-        <h3>${esc(d.original_name)}</h3>
-        <span class="pill ${d.status === "needs_review" ? "warn" : ""}">
-          ${esc(d.status)}</span>
-      </div>`).join("");
+    listEl.innerHTML = "";
+    for (const d of docs) {
+      const row = docRow(d.original_name, "");
+      setPill(row, d.status);
+      // a file left half-done (phone slept, network dropped) can finish
+      if (d.status === "inbox" || d.status === "processed") {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.textContent = "Finish";
+        btn.onclick = () => processDoc(d.document_id, row);
+        row.appendChild(btn);
+      }
+      listEl.appendChild(row);
+    }
   } catch (err) {
     listEl.innerHTML = `<div class="error">${esc(err.message)}</div>`;
   }
