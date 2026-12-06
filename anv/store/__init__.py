@@ -281,6 +281,14 @@ class Store:
 
     def init_schema(self, db: sqlite3.Connection) -> None:
         db.executescript(SCHEMA)
+        # In-place upgrades (never REPLACE the database). Wave 2 added
+        # events.summary only inside the reader's client path, so a
+        # database that had never read a client document crashed the
+        # agenda and the .ics feed — now the column is ensured on every
+        # startup instead (review fix 1).
+        cols = {r[1] for r in db.execute("PRAGMA table_info(events)")}
+        if "summary" not in cols:
+            db.execute("ALTER TABLE events ADD COLUMN summary TEXT")
 
     # -- workspace guards ---------------------------------------------------
 
