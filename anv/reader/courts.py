@@ -18,7 +18,16 @@ _LEVELS: list[tuple[str, str]] = [
     ("Sessions Court", r"sessions?\s+court|mahkamah\s+se[sy]{1,2}yen|"
                         r"\bsyeen\b"),
     ("Magistrates' Court", r"magistrate'?s?\s+court|mahkamah\s+majistret"),
+    # Malaysia's top court until 1994 (older reported judgments)
+    ("Supreme Court", r"supreme\s+court|mahkamah\s+agung"),
 ]
+
+# the same place under two names
+_PLACE_ALIASES = {"pulau pinang": "Penang"}
+
+# a bracket that describes the court's jurisdiction, not its place
+_NOT_A_PLACE = re.compile(r"jurisdiction|appellate|original|bidang|kuasa|"
+                          r"rayuan|division|bahagian|\bsc\b", re.IGNORECASE)
 
 _PLACE_NOISE = re.compile(
     r"\bof\b|\bin\b|\bmalaya\b|\bmalaysia\b|\bsabah\b|\bsarawak\b|"
@@ -55,10 +64,19 @@ def canonical_court(name: str) -> tuple[str, str | None] | None:
 
     # place: only text AFTER the level phrase (headers start "IN THE …" /
     # "DALAM …", which are never a place); a parenthetical such as
-    # "(APPELLATE JURISDICTION)" — closed or cut off — is dropped
-    tail = re.sub(r"\(.*$", "", text[matched_span[1]:]).strip()
+    # "(APPELLATE JURISDICTION)" — closed or cut off — is dropped, but a
+    # bracketed place ("HIGH COURT (KUALA LUMPUR)", LexisNexis) is kept
+    after_level = text[matched_span[1]:]
+    bracket = re.search(r"\(([^)]*)\)?", after_level)
+    tail = re.sub(r"\(.*$", "", after_level).strip()
     place = None
+    if bracket and not _NOT_A_PLACE.search(bracket.group(1)):
+        inner = bracket.group(1).strip()
+        if inner and not _PLACE_NOISE.sub("", inner).strip() == "":
+            place = inner
     for sep_pattern in (r"\s+at\s+", r"\s+di\s+", r","):
+        if place is not None:
+            break
         m = re.search(sep_pattern, " " + tail, re.IGNORECASE)
         if m:
             after = (" " + tail)[m.end():].strip()
@@ -74,6 +92,7 @@ def canonical_court(name: str) -> tuple[str, str | None] | None:
         # title-case per word but keep natural runs like 'Johor Bahru'
         place = " ".join(w.capitalize() for w in place.split())
         place = re.sub(r"\s+", " ", place).strip()
+        place = _PLACE_ALIASES.get(place.lower(), place)
         if not place:
             place = None
     return (level, place)

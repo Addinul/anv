@@ -46,6 +46,14 @@ from anv.reader.courts import canonical_court
     ("IN THE FEDERAL COURT OF MALAYSIA (APPELLATE JURISDICTION)",
      ("Federal Court", None)),
     ("COURT OF APPEAL, MALAYSIA", ("Court of Appeal", None)),
+    # LexisNexis header forms (his files): the place is in brackets
+    ("HIGH COURT (KUALA LUMPUR)", ("High Court", "Kuala Lumpur")),
+    ("MAHKAMAH TINGGI (TEMERLOH)", ("High Court", "Temerloh")),
+    ("COURT OF APPEAL (KUALA LUMPUR)", ("Court of Appeal", "Kuala Lumpur")),
+    ("MAHKAMAH RAYUAN (PUTRAJAYA)", ("Court of Appeal", "Putrajaya")),
+    ("SUPREME COURT (IPOH)", ("Supreme Court", "Ipoh")),
+    ("HIGH COURT (PULAU PINANG)", ("High Court", "Penang")),
+    ("HIGH COURT (PENANG)", ("High Court", "Penang")),
 ])
 def test_canonical_court(name, expected):
     assert canonical_court(name) == expected
