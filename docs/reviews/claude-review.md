@@ -95,7 +95,21 @@ workspace (real returns 503 while disabled), host line from `ANV_HOST_REGION` (l
 last 50 calls + per-model totals; on the seed: 31 calls, RM0.08; live: 42 calls. Suite + deploy green.
 Polish: show "—" for missing tokens out (embeddings show "80,935 /").
 
-**Claude clean-up list (do later, labelled commits):**
+**Claude clean-ups — DONE 6 Dec ~12:45** (`a7ed9cd`…`f7fd8b1`, 9 labelled commits, suite green,
+live golden set 6/6 after R15, his 11 files still read 11/11): court places after the level and from
+LexisNexis brackets, Supreme Court level; year + language from the reader ("High Court + 2026" now 7/7);
+topic paths split on any separator, no proceeding-type levels, full paths in the prompt, no AI judges;
+R15 whole-name tag search; R17 page-number passages and scans by text per page; R18 data-dir guard; R16/R18
+README; credit line; `Cache-Control: no-cache` on the app shell; Library filter fold + canonical court
+on cards; panel dash. Final demo seed: 30 docs (25 read, 5 scans), 36 topics, 14 court tags, RM0.077.
+
+**Not fixed — needs a feature, not a clean-up (ILMUcode, if budget):** per-document AI topics do not
+converge (4 prompt variants tried 6 Dec: synonyms such as "Refusal of Bail"/"Denial of Bail", or vague
+issues). Fix = one consolidation call after tagging: send all topic paths with counts, get back a
+synonym → canonical map, re-point `document_tags` (never user tags), delete empty tags. The lawyer's
+own LexisNexis files are unaffected (topics from headnote catchwords).
+
+**Claude clean-up list (original, for reference):**
 - R19b items 1–5 (above), plus: **year tags must come from the reader's decision date**, not the AI —
   "High Court + 2026" lists 2 judgments while 7 High Court judgments are dated 2026.
 - Static JS/CSS need `Cache-Control: no-cache` — browsers kept the old Library script after the update
