@@ -209,6 +209,15 @@ def make_router(store: Store) -> APIRouter:
             court_tag_ids = db.execute(
                 "SELECT id, name FROM tags WHERE facet = 'court'"
                 " AND workspace_id = ?", (workspace,)).fetchall()
+            # review fix 2: the reader saves the client as a 'client'
+            # facet tag — that (not only matters/clients, which nothing
+            # fills today) is where Clients/<name> folders come from
+            client_tag_rows = db.execute(
+                "SELECT dt.document_id, t.name FROM document_tags dt"
+                " JOIN tags t ON t.id = dt.tag_id"
+                " JOIN documents d ON d.id = dt.document_id"
+                " WHERE t.facet = 'client' AND d.workspace_id = ?",
+                (workspace,)).fetchall()
         # court facet: the canonical level tag (parent_id NULL) gives the
         # folder; its place child is a row whose parent is a court tag of
         # the same doc
@@ -266,7 +275,12 @@ def make_router(store: Store) -> APIRouter:
                     if matter and matter["client_id"] else None
                 label = client_name or (matter["title"] if matter else None)
                 if label:
-                    paths.add("Clients/" + _windows_safe(label))
+                    paths.add("Clients/" + _windows_safe(mask_ids(label)))
+                # the reader's 'client' facet tags (review fix 2)
+                for r in client_tag_rows:
+                    if r["document_id"] == did and r["name"].strip():
+                        paths.add("Clients/" + _windows_safe(
+                            mask_ids(r["name"])))
             j = judgments.get(did)
             file_name = _folder_name(
                 j["case_name"] if j else None,
