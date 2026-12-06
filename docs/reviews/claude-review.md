@@ -83,7 +83,7 @@ Do not re-read the spec or explore; everything needed is here. Run the touched t
 and the full suite once before the push. Skip R15–R18 unless budget is left (R19 step 4 removes most of
 R15's junk anyway).
 
-1. **R14 (~10K tokens).** `anv/library/card.py` `_load_passages`: add `p.document_id` to the SELECT.
+1. ~~**R14**~~ DONE. **R14 (~10K tokens).** `anv/library/card.py` `_load_passages`: add `p.document_id` to the SELECT.
    Add one assertion to the existing brief test that every source has an int `document_id`. Commit
    `Review fix R14: brief sources carry document_id`.
 2. **R19-lean (~40–60K).**
@@ -115,7 +115,7 @@ Found 6 Dec ~10:00 in a local dress rehearsal: demo seeded into a fresh DB (30 d
 RM0.08), served by `anv.asgi` exactly as on Azure. **Fix order: R14, R19, R20, R15, R16, R18, R17 —
 before any Wave 2 work.**
 
-- **R14 — MAJOR — OPEN. Research brief sources have `document_id: null`, so every "Show me" chip
+- **R14 — MAJOR — DONE (`762c55c`), verified live 6 Dec 10:49: sources carry the real document id; the demo survived the deploy restart (data now persistent).** Was: Research brief sources have `document_id: null`, so every "Show me" chip
   breaks.** `anv/library/card.py` `_load_passages` selects `p.id, p.text, …` but not `p.document_id`;
   `_with_sources` then emits `"document_id": p.get("document_id")` → `None`, and `web/js/research.js:64`
   builds `#/doc/null/passages?focus=…`. Done when: the SELECT includes `p.document_id`, and a test
