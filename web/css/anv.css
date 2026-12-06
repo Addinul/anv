@@ -51,6 +51,12 @@ body {
 
 /* -- main / screens -------------------------------------------------- */
 .main { flex: 1; min-width: 0; }
+/* Claude polish: the public demo says so */
+.demo-banner { background: var(--accent-soft); color: var(--fg);
+  border-bottom: 1px solid var(--line); padding: 9px 20px; font-size: 13px;
+  line-height: 1.45; text-align: center; }
+.demo-banner b { color: var(--accent); }
+.demo-banner a { color: var(--accent); }
 .screen { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
 .screen h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -0.01em; }
 .screen .sub { color: var(--muted); margin: 0 0 22px; font-size: 14px; }

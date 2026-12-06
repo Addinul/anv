@@ -124,6 +124,17 @@ async function boot() {
       else renderLanding(screen, () => useWorkspace("demo"));
     };
   }
+  // Claude polish: say plainly that this is the public demo
+  const banner = document.getElementById("demo-banner");
+  banner.innerHTML = `<b>Demo workspace</b> — public court judgments, open to
+    everyone. Nothing here is a client's file.${configured
+      ? ' <a href="#" id="banner-signin">Sign in</a> for your private workspace.'
+      : ""}`;
+  banner.hidden = false;
+  const bannerSignin = document.getElementById("banner-signin");
+  if (bannerSignin) {
+    bannerSignin.onclick = (e) => { e.preventDefault(); toggle.click(); };
+  }
   startApp();
 }
 
