@@ -100,6 +100,14 @@ R15's junk anyway).
    - One test in `tests/area_a/` with the fake client returning "criminal law"/"Criminal Law" and
      "Mahkamah Tinggi Temerloh"/"High Court of Malaya at Temerloh" for two fictional docs → one topic tag,
      one court tag "High Court" with child "Temerloh".
+2b. **R19b (after R19 `c7aa7bf`, checked by a real re-seed 6 Dec ~11:15).** R19 worked: 156 → 89 tags,
+   topics 37 → 15. Still wrong: (1) the prompt says `Parent > Child` but `_write_tags` splits only on
+   `›` and `/`, so "Civil Procedure > Defamation" is one tag; (2) topics are forced under a few broad or
+   procedural parents ("Criminal Appeal > Criminal Procedure" on 9 files) and the main issue the court
+   decided never appears; (3) the court place takes words from *before* the level ("IN THE …",
+   "DALAM …") → places "The", "Dalam", "Dalam Klang", "The (appellate"; (4) AI `judge` tags are junk
+   (22 singletons incl. parties, "Unknown", "Pendakwa Raya"); (5) language shows "En"/"Ms".
+
 3. **R20-lean (~35–50K).**
    - `anv/organiser/routes.py`: new `GET /{workspace}/documents?tag=ID&tag=ID` → list of
      `{document_id, case_name, court, decision_date, summary(first 160 chars), topics[2]}`, AND across
