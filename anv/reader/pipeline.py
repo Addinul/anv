@@ -234,8 +234,19 @@ class ReaderPipeline:
                 return reading
 
         # Wave 2: what kind of document is this? (before the judgment
-        # reader runs; never inside a write transaction)
-        info = self.classify(workspace_id, document_id, reading)
+        # reader runs; never inside a write transaction). Review fix 3:
+        # when the reader already identifies a judgment — catchwords, a
+        # citation, or a recognised LexisNexis/court-portal layout — the
+        # AI call is skipped entirely, so a wrong "unrelated"/"client"
+        # answer can never drop a real judgment out of research. Only
+        # generic files with no citation get classified.
+        known_judgment = bool(reading.catchwords or reading.citation) or \
+            reading.layout in ("mlj_star", "mlj_para", "mlj_star_para",
+                              "court_portal")
+        if known_judgment:
+            info = {"doc_type": "judgment", "client": None, "summary": ""}
+        else:
+            info = self.classify(workspace_id, document_id, reading)
         doc_type = str(info.get("doc_type") or "judgment").strip().lower()
         if doc_type not in DOC_TYPES:
             doc_type = "judgment"

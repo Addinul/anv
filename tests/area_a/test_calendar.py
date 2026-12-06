@@ -45,7 +45,26 @@ class ScriptedClient(FakeIlmuClient):
 
 
 def _upload(store, ws="demo", name="doc.pdf") -> tuple[int, bytes]:
-    data = (FIXTURES / "s01_reported_mlj_star_pages.pdf").read_bytes()
+    """A GENERIC document (no citation, no catchwords, no recognised
+    layout) — review fix 3 means only such files are classified, so the
+    classification tests must drive a generic one."""
+    from tests.fixtures.make_fixtures import _write_pdf
+    generic = store.path.parent / "generic_upload.pdf"
+    if not generic.exists():
+        _write_pdf(generic, [[
+            "FICTIONAL TEST DOCUMENT",
+            "A plain letter about a fictional client matter, written to",
+            "confirm a meeting and ask for some documents. We refer to",
+            "your instructions in the matter of Fiksyen Trading Sdn Bhd",
+            "and to the agreement signed between the parties earlier.",
+            "We confirm our appointment to review the documents at our",
+            "office and to go through the draft witness statements.",
+            "Please bring the original agreement to the meeting, and",
+            "also the correspondence with the other side's solicitors.",
+            "Thank you for your attention to this matter; please call",
+            "our office if the date is not convenient for you.",
+            ""]])
+    data = generic.read_bytes()
     with store.connect(write=True) as db:
         doc_id = insert_document(db, store, ws, name, data)
         store_pdf(store, ws, data)
@@ -145,8 +164,15 @@ def test_judgment_path_unchanged(store):
 
 def test_ai_unavailable_defaults_to_judgment(store):
     """No key / billing error: classification silently defaults and the
-    judgment reader runs (current behaviour)."""
+    judgment reader runs (current behaviour). The tag call failing too
+    is fine — tags land later, never blocking."""
     doc_id, _ = _upload(store)
+    # a fresh s01 (catchwords, no AI tag call) is the judgment path;
+    # here the GENERIC upload's classify AND tag calls both fail
+    data = (FIXTURES / "s01_reported_mlj_star_pages.pdf").read_bytes()
+    with store.connect(write=True) as db:
+        doc_id = insert_document(db, store, "demo", "s01.pdf", data)
+        store_pdf(store, "demo", data)
 
     class AlwaysFail(FakeIlmuClient):
         def __init__(self):
