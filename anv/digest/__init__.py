@@ -121,6 +121,7 @@ def build_today(db, workspace_id: str, *, now: datetime | None = None,
         " j.case_name, j.citation FROM documents d"
         " LEFT JOIN judgments j ON j.document_id = d.id"
         " WHERE d.workspace_id = ? AND d.created_at > ?"
+        " AND (d.doc_type IS NULL OR d.doc_type != 'unrelated')"
         " ORDER BY d.created_at DESC", (workspace_id, _iso(since))).fetchall()
     new_ids = [r["id"] for r in new_rows]
     topics: list[dict] = []
@@ -139,7 +140,9 @@ def build_today(db, workspace_id: str, *, now: datetime | None = None,
     upcoming, proposed = _events(db, workspace_id, now)
     total = db.execute(
         "SELECT COUNT(*) FROM documents WHERE workspace_id = ? AND"
-        " status IN ('processed','indexed')", (workspace_id,)).fetchone()[0]
+        " status IN ('processed','indexed')"
+        " AND (doc_type IS NULL OR doc_type != 'unrelated')",
+        (workspace_id,)).fetchone()[0]
     waiting = db.execute(
         "SELECT COUNT(*) FROM documents WHERE workspace_id = ? AND"
         " status IN ('inbox','needs_review','needs_ocr')",

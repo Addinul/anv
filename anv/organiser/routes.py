@@ -136,7 +136,9 @@ def make_router(store: Store) -> APIRouter:
             "SELECT dt.document_id, dt.tag_id FROM document_tags dt"
             " JOIN documents d ON d.id = dt.document_id"
             " WHERE d.workspace_id = ? AND d.status IN"
-            " ('processed', 'indexed')", (workspace,)).fetchall()
+            " ('processed', 'indexed')"
+            " AND (d.doc_type IS NULL OR d.doc_type != 'unrelated')",
+            (workspace,)).fetchall()
         by_doc: dict[int, list[dict]] = {}
         for link in links:
             entry = topics.get(link["tag_id"])
@@ -183,7 +185,9 @@ def make_router(store: Store) -> APIRouter:
         with store.connect() as db:
             by_doc = _topic_context(db, workspace)
             docs = fetch_scoped(db, "documents", workspace,
-                                where="status IN ('processed', 'indexed')",
+                                where="status IN ('processed', 'indexed')"
+                                " AND (doc_type IS NULL OR"
+                                " doc_type != 'unrelated')",
                                 order="id")
             judgments = {r["document_id"]: r for r in db.execute(
                 "SELECT document_id, case_name, citation, court,"
@@ -319,7 +323,8 @@ def make_router(store: Store) -> APIRouter:
         tags (AND)."""
         _check(workspace)
         where = ["d.workspace_id = ?",
-                 "d.status IN ('processed', 'indexed')"]
+                 "d.status IN ('processed', 'indexed')",
+                 "(d.doc_type IS NULL OR d.doc_type != 'unrelated')"]
         # SELECT binds: topic separator + subquery workspace, then the
         # WHERE params, then the AND-filter's tag ids and HAVING count
         params: list = [_TOPIC_SEP, workspace, workspace]

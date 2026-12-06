@@ -223,6 +223,9 @@ def sync_folders(client: httpx.Client, ws: str, library: Path,
         did = doc.get("document_id")
         sha = doc.get("sha256")
         name = doc.get("file_name")
+        # files marked not-a-legal-document never reach the library
+        if str(doc.get("doc_type") or "").strip().lower() == "unrelated":
+            continue
         rels = [r for r in doc.get("paths") or [] if is_safe_relpath(r)]
         if not (did and sha and name):
             continue
