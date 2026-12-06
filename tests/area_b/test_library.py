@@ -215,6 +215,38 @@ def test_brief_drops_unverified_passage_ids(library):
             assert src["passage_id"] != 99999
 
 
+def test_brief_sources_carry_document_id(library):
+    """R14: every brief source's document_id is a real int (the passage's
+    own document), so 'Show me' chips link to real documents."""
+    store, fake, ids = library
+    Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
+    # pick a real passage id from the demo workspace (not hard-coded)
+    with store.connect() as db:
+        row = db.execute(
+            "SELECT p.id, p.document_id FROM paragraphs p"
+            " JOIN documents d ON d.id = p.document_id"
+            " WHERE d.workspace_id = 'demo' ORDER BY p.id LIMIT 1"
+        ).fetchone()
+    passage_id, expected_doc_id = row["id"], row["document_id"]
+
+    fake.chat_response = fake._chat_response(json.dumps({
+        "principles": [],
+        "for": [{"text": "A judgment may be set aside for fraud.",
+                 "passage_ids": [passage_id]}],
+        "against": [],
+        "label_for": "Supports your position",
+        "label_against": "Against your position",
+    }))
+    b = Brief(store, IlmuWrapper(fake, store, "demo"))
+    result = b.brief("demo", "setting aside judgment obtained by fraud")
+    assert result["for"], "expected at least one for-column item"
+    for item in result["for"]:
+        for src in item["sources"]:
+            assert isinstance(src["document_id"], int), \
+                f"document_id must be an int, got {src['document_id']!r}"
+            assert src["document_id"] == expected_doc_id
+
+
 def test_brief_quote_verified_verbatim(library):
     """Every quote is found verbatim in the passage (§8.3 step 7)."""
     from anv.library.card import _verified_quote

@@ -190,8 +190,9 @@ class Brief:
         ids = [h.passage_id for h in hits]
         with self.store.connect() as db:
             rows = db.execute(
-                "SELECT p.id, p.text, p.section, p.para_no, p.report_page,"
-                " p.pdf_page, j.case_name, j.citation FROM paragraphs p"
+                "SELECT p.id, p.document_id, p.text, p.section, p.para_no,"
+                " p.report_page, p.pdf_page, j.case_name, j.citation"
+                " FROM paragraphs p"
                 " JOIN documents d ON d.id = p.document_id"
                 " LEFT JOIN judgments j ON j.document_id = d.id"
                 " WHERE d.workspace_id = ? AND p.id IN ("
