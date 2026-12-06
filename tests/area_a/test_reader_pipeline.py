@@ -366,3 +366,15 @@ def test_prompt_lists_full_topic_paths(seeded, fake_client):
     prompt = json.dumps(fake_client.calls[-1].kwargs.get("messages", []))
     assert "Civil Procedure > Judgments > Setting Aside > Fraud" in prompt \
         or "Civil Procedure > Judgments > Setting aside > Fraud" in prompt
+
+
+def test_page_numbers_and_scans():
+    """Claude clean-up (R17): bare page numbers are not passages; a file
+    with too little text per page is a scan (needs_ocr)."""
+    from anv.reader.pipeline import is_page_number, needs_ocr
+    assert is_page_number("1") and is_page_number(" 12 ")
+    assert is_page_number("- 3 -")
+    assert not is_page_number("[12] The court held")
+    assert needs_ocr(2400, 19)          # ~127 chars a page: footer only
+    assert not needs_ocr(22000, 19)     # ~1,150 a page: real text
+    assert needs_ocr(150, 1)

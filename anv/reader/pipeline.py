@@ -91,7 +91,8 @@ class ReaderPipeline:
         # not an error; the Inbox shows a clear status. Injection flags
         # take precedence (needs_review).
         total_chars = sum(len(p.text) for p in reading.passages)
-        if not reading.passages or total_chars < 200:
+        if not reading.passages or needs_ocr(total_chars,
+                                             _page_count(pdf_path)):
             if not reading.suspicious_instructions:
                 with self.store.connect(write=True) as db:
                     db.execute(
@@ -222,6 +223,8 @@ class ReaderPipeline:
         db.execute("DELETE FROM paragraphs WHERE document_id = ?",
                    (document_id,))
         for p in reading.passages:
+            if is_page_number(p.text):
+                continue      # a bare page number is not a passage (R17)
             db.execute(
                 "INSERT INTO paragraphs (document_id, section, para_no,"
                 " report_page, pdf_page, text) VALUES (?,?,?,?,?,?)",
@@ -317,6 +320,29 @@ class ReaderPipeline:
                 " VALUES (?,?,?,?,?)",
                 (document_id, c["cited_name"], cited_citation,
                  c.get("treatment"), matched))
+
+
+def is_page_number(text: str) -> bool:
+    """R17: a passage that is only a page number ("1", "12", "- 3 -")."""
+    return bool(re.fullmatch(r"[-–\s]*\d{1,4}[-–\s]*", text or ""))
+
+
+# scanned court PDFs carry ~130 characters a page (the e-filing footer
+# only); real text layers carry 1,100+ (measured 6 Dec on 30 public files)
+OCR_CHARS_PER_PAGE = 400
+
+
+def needs_ocr(total_chars: int, pages: int) -> bool:
+    """R17: too little text per page means a scan — OCR is an extra."""
+    return total_chars < 200 or total_chars < OCR_CHARS_PER_PAGE * max(pages, 1)
+
+
+def _page_count(pdf_path) -> int:
+    try:
+        from pypdf import PdfReader
+        return len(PdfReader(str(pdf_path)).pages)
+    except Exception:          # never crash on odd files: assume 1 page
+        return 1
 
 
 def _first_headnote_text(reading: Reading) -> str | None:
