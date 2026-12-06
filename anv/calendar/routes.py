@@ -163,6 +163,28 @@ def _feed_workspace(token: str) -> str | None:
     return None
 
 
+# Claude polish: the same date read twice (a file re-read, or two letters
+# about one hearing) is proposed once. A proposed event is hidden while a
+# confirmed event or an older proposal has the same start time.
+NOT_DUPLICATE_PROPOSAL = (
+    "(e.status != 'proposed' OR e.starts_at IS NULL OR NOT EXISTS ("
+    "SELECT 1 FROM events e2 WHERE e2.workspace_id = e.workspace_id"
+    " AND e2.starts_at = e.starts_at AND (e2.status = 'confirmed'"
+    " OR (e2.status = 'proposed' AND e2.id < e.id))))")
+
+
+def _settle_siblings(db, workspace: str, row) -> int:
+    """After a confirm/remove, retire the other proposals for the same
+    start time so they don't resurface one by one."""
+    if not row["starts_at"]:
+        return 0
+    cur = db.execute(
+        "UPDATE events SET status = 'removed' WHERE workspace_id = ?"
+        " AND status = 'proposed' AND starts_at = ? AND id != ?",
+        (workspace, row["starts_at"], row["id"]))
+    return cur.rowcount
+
+
 _BARE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -223,7 +245,7 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
         [from, to] ISO date range. 'from' is a Python keyword, so the
         query parameter binds via alias."""
         _check(workspace)
-        where = ["e.workspace_id = ?"]
+        where = ["e.workspace_id = ?", NOT_DUPLICATE_PROPOSAL]
         params: list = [workspace]
         if status in ("proposed", "confirmed"):
             where.append("e.status = ?")
@@ -260,6 +282,7 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
             db.execute(
                 "UPDATE events SET status = 'confirmed' WHERE id = ?",
                 (event_id,))
+            _settle_siblings(db, workspace, row)
             store.log_audit(db, workspace, "user", "event.confirm",
                             f"events/{event_id}",
                             before={"status": row["status"]},
@@ -275,6 +298,7 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
             db.execute(
                 "UPDATE events SET status = 'removed' WHERE id = ?",
                 (event_id,))
+            _settle_siblings(db, workspace, row)
             store.log_audit(db, workspace, "user", "event.remove",
                             f"events/{event_id}",
                             before={"status": row["status"]},

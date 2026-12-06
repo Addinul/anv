@@ -71,10 +71,12 @@ def _folders(db, workspace_id: str) -> list[dict]:
 
 
 def _events(db, workspace_id: str, now: datetime) -> tuple[list, int]:
+    from anv.calendar.routes import NOT_DUPLICATE_PROPOSAL
     rows = db.execute(
         "SELECT e.id, e.kind, e.title, e.starts_at, e.location, e.status,"
         " e.source_document_id FROM events e WHERE e.workspace_id = ?"
-        " AND e.status IN ('proposed','confirmed')",
+        " AND e.status IN ('proposed','confirmed')"
+        f" AND {NOT_DUPLICATE_PROPOSAL}",
         (workspace_id,)).fetchall()
     upcoming, proposed = [], 0
     horizon = now + timedelta(days=14)

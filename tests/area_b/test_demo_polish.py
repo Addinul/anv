@@ -48,3 +48,34 @@ def test_not_in_library_lists_each_case_once(tmp_path):
     rows = Brief(store, None)._not_in_library("demo")
     assert [r["case_name"] for r in rows] == ["Balachandran v PP"]
     assert rows[0]["cited"] == 3
+
+
+def _events_client(tmp_path):
+    store = Store(tmp_path / "anv.db")
+    with store.connect(write=True) as db:
+        store.init_schema(db)
+        rows = [("Mention", "2026-12-14T10:00:00+08:00", "proposed"),
+                ("Next mention", "2026-12-14T10:00:00+08:00", "proposed"),
+                ("Case mention", "2026-12-14T10:00:00+08:00", "proposed"),
+                ("Hearing", "2026-12-09T09:00:00+08:00", "confirmed"),
+                ("Hearing again", "2026-12-09T09:00:00+08:00", "proposed"),
+                ("Other", "2026-12-14T10:30:00+08:00", "proposed")]
+        for t, at, st in rows:
+            db.execute("INSERT INTO events (workspace_id, kind, title,"
+                       " starts_at, status) VALUES ('demo','hearing',?,?,?)",
+                       (t, at, st))
+    return TestClient(create_app(store))
+
+
+def test_duplicate_proposals_are_shown_once(tmp_path):
+    c = _events_client(tmp_path)
+    titles = [e["title"] for e in c.get("/api/demo/events?status=proposed").json()]
+    assert titles == ["Mention", "Other"]
+
+
+def test_removing_one_retires_its_same_time_siblings(tmp_path):
+    c = _events_client(tmp_path)
+    first = c.get("/api/demo/events?status=proposed").json()[0]
+    assert c.post(f"/api/demo/events/{first['id']}/remove").status_code == 200
+    titles = [e["title"] for e in c.get("/api/demo/events?status=proposed").json()]
+    assert titles == ["Other"]
