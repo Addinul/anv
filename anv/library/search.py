@@ -164,16 +164,24 @@ class Search:
                 "SELECT t.id, t.name, t.facet FROM tags t"
                 " WHERE t.workspace_id = ? AND t.facet IN ('topic', 'mine')",
                 (workspace_id,)).fetchall()
+            # a one-word topic ("Costs", "Trial") answers a short,
+            # browse-style query only — not a long question that merely
+            # contains the word
+            short_query = len(q.split()) <= 4
             tag_rows = []
             for t in candidates:
                 name = " " + re.sub(r"[^\w]+", " ", t["name"].lower()) + " "
-                if name.strip() and name in q:
-                    tag_rows.append(t)
+                if not name.strip() or name not in q:
+                    continue
+                if len(name.split()) == 1 and not short_query:
+                    continue
+                tag_rows.append(t)
             hits = []
             seen_docs: set[int] = set()
             for tag in tag_rows:
-                # snippet: the document's first real passage (>= 40
-                # chars), never a bare page number
+                # snippet: a real passage (>= 40 chars) that mentions the
+                # topic if one does, else the first one off the cover page
+                # — never a bare page number or the court header
                 rows = db.execute(
                     "SELECT p.*, d.id AS doc_id, j.case_name, j.citation"
                     " FROM document_tags dt"
@@ -183,7 +191,9 @@ class Search:
                     " WHERE dt.tag_id = ? AND d.workspace_id = ?"
                     " AND p.section IN ('judgment', 'held')"
                     " AND LENGTH(TRIM(p.text)) >= 40"
-                    " ORDER BY p.id LIMIT 3", (tag["id"], workspace_id)).fetchall()
+                    " ORDER BY INSTR(LOWER(p.text), LOWER(?)) = 0,"
+                    " p.pdf_page = 1, p.id LIMIT 3",
+                    (tag["id"], workspace_id, tag["name"])).fetchall()
                 for r in rows:
                     if r["doc_id"] in seen_docs:
                         continue      # one hit per tagged document

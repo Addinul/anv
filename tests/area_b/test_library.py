@@ -139,6 +139,19 @@ def test_tag_search_needs_whole_topic_name(library):
     assert all(len(h.snippet.strip()) >= 40 for h in hits)
 
 
+def test_one_word_topic_does_not_hijack_a_long_question(library):
+    """Claude clean-up: a one-word topic ('Fraud') answers a short,
+    browse-style query, not a long question that merely contains the
+    word; the tag hit's snippet is a passage that mentions the topic."""
+    store, fake, ids = library
+    s = Search(store, IlmuWrapper(fake, store, "demo"))
+    assert s._tag_search(
+        "demo", "was the earlier judgment obtained by fraud on the court",
+        20) == []
+    hits = s._tag_search("demo", "fraud cases", 20)
+    assert hits and all("fraud" in h.snippet.lower() for h in hits)
+
+
 def test_search_no_tag_match_still_finds_content(library):
     """Without tag hits the content path runs and still returns results."""
     store, fake, ids = library
