@@ -53,19 +53,19 @@ def canonical_court(name: str) -> tuple[str, str | None] | None:
     if level is None:
         return None
 
-    # place: text after ' at '/' di '/comma when present
+    # place: only text AFTER the level phrase (headers start "IN THE …" /
+    # "DALAM …", which are never a place); a parenthetical such as
+    # "(APPELLATE JURISDICTION)" — closed or cut off — is dropped
+    tail = re.sub(r"\(.*$", "", text[matched_span[1]:]).strip()
     place = None
     for sep_pattern in (r"\s+at\s+", r"\s+di\s+", r","):
-        m = re.search(sep_pattern, lowered)
-        if m and m.end() > (matched_span[1] if matched_span else 0):
-            tail = text[m.end():].strip()
-            if tail:
-                place = tail
+        m = re.search(sep_pattern, " " + tail, re.IGNORECASE)
+        if m:
+            after = (" " + tail)[m.end():].strip()
+            if after:
+                place = after
                 break
     if place is None:
-        # words left after removing the level phrase
-        tail = (text[:matched_span[0]] + " " +
-                text[matched_span[1]:]).strip()
         words = [w for w in tail.split() if not _PLACE_NOISE.search(w)]
         if words:
             place = " ".join(words)

@@ -28,6 +28,24 @@ from anv.reader.courts import canonical_court
     ("Sessions Court at Butterworth", ("Sessions Court", "Butterworth")),
     ("Syeen Court Butterworth", ("Sessions Court", "Butterworth")),
     ("eFILING", None),
+    # header forms the reader returns (6 Dec re-seed): words before the
+    # level ("IN THE", "DALAM") are never the place
+    ("IN THE HIGH COURT OF MALAYA AT TEMERLOH", ("High Court", "Temerloh")),
+    ("IN THE HIGH COURT OF MALAYA", ("High Court", None)),
+    ("IN THE HIGH COURT IN SABAH AND SARAWAK", ("High Court", None)),
+    ("DALAM MAHKAMAH TINGGI MALAYA DI KUALA LUMPUR",
+     ("High Court", "Kuala Lumpur")),
+    ("DALAM MAHKAMAH TINGGI DI JOHOR BAHRU", ("High Court", "Johor Bahru")),
+    ("DALAM MAHKAMAH TINGGI MALAYA", ("High Court", None)),
+    ("DALAM MAHKAMAH MAJISTRET KLANG", ("Magistrates' Court", "Klang")),
+    ("DALAM MAHKAMAH SESYEN DI BUTTERWORTH", ("Sessions Court", "Butterworth")),
+    ("IN THE FEDERAL COURT OF MALAYSIA", ("Federal Court", None)),
+    ("IN THE FEDERAL COURT OF MALAYSIA AT PUTRAJAYA",
+     ("Federal Court", "Putrajaya")),
+    ("IN THE FEDERAL COURT OF MALAYSIA (APPELLATE", ("Federal Court", None)),
+    ("IN THE FEDERAL COURT OF MALAYSIA (APPELLATE JURISDICTION)",
+     ("Federal Court", None)),
+    ("COURT OF APPEAL, MALAYSIA", ("Court of Appeal", None)),
 ])
 def test_canonical_court(name, expected):
     assert canonical_court(name) == expected
