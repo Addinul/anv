@@ -1,7 +1,7 @@
 /* Inbox screen: drag-drop / file-picker upload; each file is then read
    and indexed automatically (Claude clean-up, 6 Dec). */
 
-import { api } from "./api.js";
+import { api, WS } from "./api.js";
 import { loader, quillWig, skeletonRows } from "./loading.js";
 
 export async function renderInbox(screen) {
@@ -134,6 +134,13 @@ async function refreshList(listEl) {
     for (const d of docs) {
       const row = docRow(d.original_name, "");
       setPill(row, d.status);
+      // Claude polish: a scanned file can't be read yet, but it can be opened
+      if (d.status === "needs_ocr") {
+        row.insertAdjacentHTML("beforeend", `<div class="meta">The text
+          can't be read until OCR is added. <a href="/api/${encodeURIComponent(WS)}/documents/${
+          Number(d.document_id)}/pdf" target="_blank" rel="noopener">Open
+          the PDF</a></div>`);
+      }
       // a file left half-done (phone slept, network dropped) can finish
       if (d.status === "inbox" || d.status === "processed") {
         const btn = document.createElement("button");
