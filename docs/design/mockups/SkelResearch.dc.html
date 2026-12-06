@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Research: skeleton loading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap">
+<style>
+body{margin:0}
+.ph{width:390px;height:844px;position:relative;overflow:hidden;background:#f6f3ec;color:#1f2430;font:15px/1.5 Inter,system-ui,sans-serif;box-sizing:border-box}
+.bar{height:56px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid #e2dacb;background:#fffdf8}
+.serif{font-family:"Source Serif 4",Georgia,serif;font-weight:600}
+.sk{border-radius:6px;height:11px;background:linear-gradient(90deg,#ebe4d6 0%,#f5f0e6 40%,#ebe4d6 80%);background-size:300% 100%;animation:shim 1.4s linear infinite;margin-top:9px}
+@keyframes shim{from{background-position:100% 0}to{background-position:-50% 0}}
+.q{border-left:3px solid #a8823a;padding:4px 0 4px 12px;margin:14px 0}
+.chip{display:inline-block;font-size:11.5px;padding:3px 8px;border-radius:999px;background:#e6ecf3;color:#1e3a5f;margin-top:6px}
+.btn{min-height:44px;padding:0 14px;border:1px solid #e2dacb;border-radius:10px;background:#fffdf8;font:500 13.5px Inter,sans-serif;color:#1e3a5f;cursor:pointer}
+.bar2{height:3px;border-radius:2px;background:#e9e2d4;position:relative;margin-top:30px}
+.fill{position:absolute;left:0;top:0;height:3px;border-radius:2px;background:#1e3a5f;animation:fill 6s ease-in-out infinite}
+.mini{position:absolute;top:-30px;width:34px;height:34px;animation:mini 6s ease-in-out infinite}
+@keyframes fill{0%{width:0}30%{width:35%}65%{width:70%}95%,100%{width:96%}}
+@keyframes mini{0%{left:-6px}30%{left:calc(35% - 6px)}65%{left:calc(70% - 6px)}95%,100%{left:calc(96% - 6px)}}
+.msgs{position:relative;height:22px;font-size:13.5px;margin-top:8px}
+.msgs span{position:absolute;left:0;opacity:0;animation:msg 6s infinite}
+.msgs span:nth-child(2){animation-delay:2s}.msgs span:nth-child(3){animation-delay:4s}
+@keyframes msg{0%{opacity:0}6%,28%{opacity:1}34%,100%{opacity:0}}
+.fade{animation:fin .35s ease-out}
+@keyframes fin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div class="ph">
+  <div class="bar"><span class="serif" style="font-size:19px;color:#1e3a5f">Ask</span></div>
+  <div style="padding:18px;height:788px;box-sizing:border-box;overflow-y:auto">
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <button class="btn" onClick="{{ replay }}">Replay loading</button>
+      <button class="btn" onClick="{{ finish }}">Show loaded</button>
+    </div>
+    <div style="background:#1e3a5f;color:#fff;border-radius:14px 14px 4px 14px;padding:12px 14px;margin-left:40px">What do the courts say about the quantum of bail?</div>
+
+    <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
+      <div class="bar2"><div class="fill"></div>
+        <svg class="mini" viewBox="0 0 34 34" aria-hidden="true"><g transform="translate(2 32) scale(.36)"><path d="M0 0 C18 -28 40 -58 82 -80 C86 -64 76 -48 60 -40 L68 -38 C56 -26 40 -20 26 -18 L32 -14 C22 -8 12 -4 0 0 Z" fill="#1e3a5f"/></g></svg>
+      </div>
+      <div class="msgs"><span>Searching 48 files…</span><span>Pulling the exact quotes…</span><span>Writing your brief…</span></div>
+      <div style="background:#fffdf8;border:1px solid #e2dacb;border-radius:14px;padding:16px;margin-top:12px">
+        <div class="sk" style="width:60%;height:16px;margin-top:0"></div>
+        <div class="sk" style="width:100%"></div><div class="sk" style="width:94%"></div><div class="sk" style="width:70%"></div>
+        <div class="q"><div class="sk" style="width:96%;margin-top:0"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:38%;height:18px;border-radius:999px"></div></div>
+        <div class="sk" style="width:100%"></div><div class="sk" style="width:88%"></div>
+        <div class="q"><div class="sk" style="width:90%;margin-top:0"></div><div class="sk" style="width:66%"></div><div class="sk" style="width:44%;height:18px;border-radius:999px"></div></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ loaded }}" hint-placeholder-val="{{ false }}">
+      <div class="fade" style="background:#fffdf8;border:1px solid #e2dacb;border-radius:14px;padding:16px;margin-top:18px">
+        <div class="serif" style="font-size:18px">Quantum of bail: what your library says</div>
+        <p style="margin:8px 0 0;font-size:14px">Your files agree that bail must not be set so high that it becomes a refusal in disguise. The amount should reflect the accused's means and the risk of absconding.</p>
+        <div class="q"><div style="font-style:italic;font-size:14px">"Excessive bail is tantamount to a denial of bail …"</div><span class="chip">PP v Lim Kok Seng · para 14</span></div>
+        <p style="margin:0;font-size:14px">Two judgments also weigh whether the accused surrendered their passport.</p>
+        <div class="q"><div style="font-style:italic;font-size:14px">"The court must consider the financial standing of the accused …"</div><span class="chip">Re Siti Aminah · para 9</span></div>
+      </div>
+      <p style="font-size:12px;color:#6b6558">Sample text for the mock-up only.</p>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { loading: true };
+  componentDidMount() { this._t = setTimeout(() => this.setState({ loading: false }), 6500); }
+  renderVals() {
+    const L = this.state.loading;
+    return {
+      loading: L, loaded: !L,
+      replay: () => { clearTimeout(this._t); this.setState({ loading: true }); this._t = setTimeout(() => this.setState({ loading: false }), 6500); },
+      finish: () => { clearTimeout(this._t); this.setState({ loading: false }); },
+    };
+  }
+}
+</script>
+</body>
+</html>

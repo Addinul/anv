@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today: skeleton loading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap">
+<style>
+body{margin:0}
+.ph{width:390px;height:844px;position:relative;overflow:hidden;background:#f6f3ec;color:#1f2430;font:15px/1.5 Inter,system-ui,sans-serif;box-sizing:border-box}
+.bar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #e2dacb;background:#fffdf8}
+.serif{font-family:"Source Serif 4",Georgia,serif;font-weight:600}
+.sk{border-radius:8px;background:linear-gradient(90deg,#ebe4d6 0%,#f5f0e6 40%,#ebe4d6 80%);background-size:300% 100%;animation:shim 1.4s linear infinite}
+@keyframes shim{from{background-position:100% 0}to{background-position:-50% 0}}
+.card{background:#fffdf8;border:1px solid #e2dacb;border-radius:14px;padding:14px}
+.row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #efe8da}
+.row:first-of-type{border-top:0}
+.ic{width:36px;height:36px;border-radius:10px;flex:none}
+.h{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6b6558;font-weight:600;margin:18px 0 8px}
+.btn{min-height:44px;padding:0 14px;border:1px solid #e2dacb;border-radius:10px;background:#fffdf8;font:500 13.5px Inter,sans-serif;color:#1e3a5f;cursor:pointer}
+.fade{animation:fin .35s ease-out}
+@keyframes fin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pen{animation:wig .5s ease-in-out infinite alternate;transform-origin:2px 30px}
+@keyframes wig{from{transform:rotate(-8deg)}to{transform:rotate(5deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div class="ph">
+  <div class="bar">
+    <span class="serif" style="font-size:19px;color:#1e3a5f;letter-spacing:.04em">ANV</span>
+    <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
+      <span style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#6b6558">
+        <svg width="22" height="32" viewBox="0 0 32 32" aria-hidden="true"><g class="pen"><g transform="translate(2 30) scale(.34)"><path d="M0 0 C18 -28 40 -58 82 -80 C86 -64 76 -48 60 -40 L68 -38 C56 -26 40 -20 26 -18 L32 -14 C22 -8 12 -4 0 0 Z" fill="#1e3a5f"/></g></g></svg>
+        Catching up…</span>
+    </sc-if>
+  </div>
+
+  <div style="padding:18px;height:788px;box-sizing:border-box;overflow-y:auto">
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <button class="btn" onClick="{{ replay }}">Replay loading</button>
+      <button class="btn" onClick="{{ finish }}">Show loaded</button>
+    </div>
+
+    <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
+      <div class="sk" style="width:55%;height:12px"></div>
+      <div class="sk" style="height:128px;border-radius:16px;margin-top:10px"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+        <div class="sk" style="height:64px;border-radius:12px"></div><div class="sk" style="height:64px;border-radius:12px"></div><div class="sk" style="height:64px;border-radius:12px"></div>
+      </div>
+      <div class="sk" style="width:30%;height:11px;margin:22px 0 10px"></div>
+      <div class="card">
+        <sc-for list="{{ three }}" as="i" hint-placeholder-count="3">
+          <div class="row"><div class="sk ic"></div><div style="flex:1"><div class="sk" style="height:12px;width:{{ i.w1 }}"></div><div class="sk" style="height:10px;width:{{ i.w2 }};margin-top:8px"></div></div></div>
+        </sc-for>
+      </div>
+      <div class="sk" style="width:35%;height:11px;margin:22px 0 10px"></div>
+      <div class="card">
+        <sc-for list="{{ two }}" as="i" hint-placeholder-count="2">
+          <div class="row"><div class="sk" style="width:44px;height:48px;border-radius:10px;flex:none"></div><div style="flex:1"><div class="sk" style="height:12px;width:{{ i.w1 }}"></div><div class="sk" style="height:10px;width:{{ i.w2 }};margin-top:8px"></div></div></div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ loaded }}" hint-placeholder-val="{{ false }}">
+      <div class="fade">
+        <div style="font-size:12px;color:#6b6558">Monday 7 December · Good morning</div>
+        <div style="background:#1e3a5f;color:#fff;border-radius:16px;padding:16px;margin-top:10px">
+          <div style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.85">Next up · tomorrow 9:00am</div>
+          <div class="serif" style="font-size:21px;line-height:1.25;margin:6px 0 4px">Hearing: PP v Ahmad bin Ali</div>
+          <div style="font-size:13px;opacity:.9">Sessions Court Kuala Lumpur · 3 related files</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+          <div class="card" style="padding:10px"><div class="serif" style="font-size:22px">5</div><div style="font-size:12px;color:#6b6558">new files</div></div>
+          <div class="card" style="padding:10px"><div class="serif" style="font-size:22px">2</div><div style="font-size:12px;color:#6b6558">dates to OK</div></div>
+          <div class="card" style="padding:10px"><div class="serif" style="font-size:22px">48</div><div style="font-size:12px;color:#6b6558">in library</div></div>
+        </div>
+        <div class="h">New since Friday</div>
+        <div class="card">
+          <div class="row"><div class="ic" style="background:#e6ecf3"></div><div><div style="font-weight:500">Letter from Tetuan Rahim &amp; Co</div><div style="font-size:12.5px;color:#6b6558">Bail hearing for client · Criminal</div></div></div>
+          <div class="row"><div class="ic" style="background:#e6ecf3"></div><div><div style="font-weight:500">PP v Lim Kok Seng</div><div style="font-size:12.5px;color:#6b6558">Judgment · quantum of bail</div></div></div>
+          <div class="row"><div class="ic" style="background:#e6ecf3"></div><div><div style="font-weight:500">Notice of case management</div><div style="font-size:12.5px;color:#6b6558">Contract · 10 Dec 2:30pm</div></div></div>
+        </div>
+        <div class="h">Coming up</div>
+        <div class="card">
+          <div class="row"><div style="width:44px;height:48px;border-radius:10px;background:#f3ead8;flex:none;text-align:center;font-size:11px;color:#8a6a2e;line-height:1.2;padding-top:6px;box-sizing:border-box">TUE<br><b style="font-size:17px">8</b></div><div><div style="font-weight:500">Hearing · PP v Ahmad bin Ali</div><div style="font-size:12.5px;color:#6b6558">9:00am · Sessions Court KL</div></div></div>
+          <div class="row"><div style="width:44px;height:48px;border-radius:10px;background:#f3ead8;flex:none;text-align:center;font-size:11px;color:#8a6a2e;line-height:1.2;padding-top:6px;box-sizing:border-box">THU<br><b style="font-size:17px">10</b></div><div><div style="font-weight:500">Case management</div><div style="font-size:12.5px;color:#6b6558">2:30pm · e-Review</div></div></div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { loading: true };
+  componentDidMount() { this._t = setTimeout(() => this.setState({ loading: false }), 2500); }
+  renderVals() {
+    const L = this.state.loading;
+    return {
+      loading: L, loaded: !L,
+      three: [{w1:'70%',w2:'45%'},{w1:'55%',w2:'60%'},{w1:'65%',w2:'40%'}],
+      two: [{w1:'60%',w2:'40%'},{w1:'45%',w2:'35%'}],
+      replay: () => { clearTimeout(this._t); this.setState({ loading: true }); this._t = setTimeout(() => this.setState({ loading: false }), 2500); },
+      finish: () => { clearTimeout(this._t); this.setState({ loading: false }); },
+    };
+  }
+}
+</script>
+</body>
+</html>
