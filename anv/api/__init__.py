@@ -45,6 +45,11 @@ def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
                         prefix="/api")
     app.include_router(make_ilmu_router(store), prefix="/api")
     app.include_router(demo_router, prefix="/api")
+    # Claude polish: Today screen + digests (8:30 / 12:30 / 17:30 MYT)
+    from anv.digest.routes import make_router as make_digest_router
+    digest_api, digest_cron = make_digest_router(store)
+    app.include_router(digest_api, prefix="/api")
+    app.include_router(digest_cron)
 
     @app.middleware("http")
     async def workspace_guard(request: Request, call_next):
