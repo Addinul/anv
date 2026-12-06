@@ -1,17 +1,51 @@
 /* File card (§16.4) and Show-me viewer (§14.2) with ID masking applied
-   to displayed text via [IC]/[passport] markers in the reader output. */
+   to displayed text via [IC]/[passport] markers in the reader output.
+   Non-judgment files (letters, emails, notices) get their own card:
+   type, summary, and the dates found in them — no judgment furniture. */
 
-import { api } from "./api.js";
+import { api, WS } from "./api.js";
 import { loader } from "./loading.js";
+
+const TYPE_WORDS = {
+  client_letter: "Client letter",
+  hearing_notice: "Hearing notice",
+  appointment: "Appointment",
+  other_legal: "Other legal document",
+};
+
+function whenMYT(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso || "");
+  return d.toLocaleDateString("en-MY",
+    { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+    + " · " + d.toLocaleTimeString("en-MY",
+      { hour: "numeric", minute: "2-digit" });
+}
 
 export async function renderCard(screen, id) {
   screen.innerHTML = `<div class="empty">${loader("Opening the file…")}</div>`;
   try {
     const card = await api(`/documents/${id}`);
-    screen.innerHTML = `
+    const isJudgment = !card.doc_type || card.doc_type === "judgment";
+    screen.innerHTML = isJudgment
+      ? judgmentCard(card, id)
+      : clientFileCard(card, id);
+
+    screen.querySelector("#open-pdf").onclick = () => {
+      window.open(`/api/${WS}/documents/${id}/pdf`, "_blank");
+    };
+  } catch (err) {
+    screen.innerHTML = `<div class="empty error">${esc(err.message)}</div>`;
+  }
+}
+
+function judgmentCard(card, id) {
+  // join only the parts that exist — no ". ." for missing fields
+  const sub = [card.citation, card.court, card.decision_date]
+    .filter(Boolean).map(esc).join(" · ");
+  return `
       <h1>${esc(card.case_name || "Document")}</h1>
-      <p class="sub">${esc(card.citation || "")} · ${esc(card.court || "")}
-        · ${esc(card.decision_date || "")}</p>
+      ${sub ? `<p class="sub">${sub}</p>` : ""}
 
       <div class="card">
         <h3>Tags</h3>
@@ -58,13 +92,50 @@ export async function renderCard(screen, id) {
       </div>
 
       <button class="btn primary" id="open-pdf">Open PDF</button>`;
+}
 
-    screen.querySelector("#open-pdf").onclick = () => {
-      window.open(`/api/${api._ws || "demo"}/documents/${id}/pdf`, "_blank");
-    };
-  } catch (err) {
-    screen.innerHTML = `<div class="empty error">${esc(err.message)}</div>`;
-  }
+function clientFileCard(card, id) {
+  const type = TYPE_WORDS[card.doc_type] || "Document";
+  const received = card.received_at
+    ? "received " + new Date(card.received_at)
+        .toLocaleDateString("en-MY",
+          { day: "numeric", month: "short", year: "numeric" })
+    : "";
+  const events = card.events || [];
+  return `
+      <h1>${esc(card.title || "Document")}</h1>
+      <p class="sub">${[type, received].filter(Boolean).map(esc)
+        .join(" · ")}</p>
+
+      <div class="card">
+        <h3>Summary</h3>
+        ${card.file_summary
+          ? `<div>${esc(card.file_summary)}</div>`
+          : '<span class="meta">No summary yet</span>'}
+      </div>
+
+      <div class="card">
+        <h3>Dates from this file</h3>
+        ${events.length ? events.map((e) => `
+          <div style="margin-bottom:10px">
+            <div>${esc(e.title)}</div>
+            <span class="meta">${esc(whenMYT(e.starts_at))}${e.location
+              ? " · " + esc(e.location) : ""}</span>
+            ${e.status === "proposed" ? `
+              <a class="tagchip" href="#/agenda">needs your OK</a>` : ""}
+          </div>`).join("")
+        : '<span class="meta">No dates found in this file</span>'}
+      </div>
+
+      <div class="card">
+        <h3>Tags</h3>
+        <div>${card.tags.map((t) => `
+          <a class="tagchip" href="#/library/tag/${t.id}">
+            ${esc(t.facet)} · ${esc(t.name)}</a>`).join("") ||
+          '<span class="meta">none yet</span>'}</div>
+      </div>
+
+      <button class="btn primary" id="open-pdf">Open PDF</button>`;
 }
 
 export async function renderViewer(screen, id, focus) {

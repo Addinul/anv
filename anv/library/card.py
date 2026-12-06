@@ -16,6 +16,7 @@ from datetime import datetime
 
 from anv.ilmu import AIUnavailable, IlmuWrapper
 from anv.library.search import Search, _pinpoint
+from anv.reader.core import mask_ids
 from anv.store import Store
 
 BRIEF_MODEL = "ilmu-glm-5.3"
@@ -54,9 +55,11 @@ class FileCard:
     def card(self, workspace_id: str, document_id: int) -> dict | None:
         with self.store.connect() as db:
             doc = db.execute(
-                "SELECT d.id, d.status, j.case_name, j.citation, j.court,"
-                " j.decision_date, j.summary, j.ai_summary FROM documents"
-                " d LEFT JOIN judgments j ON j.document_id = d.id"
+                "SELECT d.id, d.status, d.original_name, d.doc_type,"
+                " d.reader_json, d.received_at, j.case_name, j.citation,"
+                " j.court, j.decision_date, j.summary, j.ai_summary FROM"
+                " documents d"
+                " LEFT JOIN judgments j ON j.document_id = d.id"
                 " WHERE d.id = ? AND d.workspace_id = ?",
                 (document_id, workspace_id)).fetchone()
             if not doc:
@@ -66,6 +69,13 @@ class FileCard:
                 " dt JOIN tags t ON t.id = dt.tag_id"
                 " WHERE dt.document_id = ? AND t.workspace_id = ?"
                 " ORDER BY t.facet, t.name",
+                (document_id, workspace_id)).fetchall()
+            # this file's events that are not removed (letters/notices)
+            events = db.execute(
+                "SELECT id, kind, title, starts_at, location, status"
+                " FROM events WHERE source_document_id = ?"
+                " AND workspace_id = ? AND status != 'removed'"
+                " ORDER BY starts_at",
                 (document_id, workspace_id)).fetchall()
             cites = db.execute(
                 "SELECT DISTINCT c.matched_document_id AS doc_id,"
@@ -97,6 +107,18 @@ class FileCard:
             "summary": doc["summary"],
             "ai_summary": doc["ai_summary"],
             "status": doc["status"],
+            # non-judgment files (letters, notices): what they are, their
+            # own title and summary, and the dates they carry
+            "doc_type": doc["doc_type"] or "judgment",
+            "title": doc["case_name"] or _file_title(
+                doc["original_name"]),
+            "file_summary": _reader_summary(doc["reader_json"]),
+            "received_at": doc["received_at"],
+            "events": [{
+                "id": e["id"], "kind": e["kind"], "title": e["title"],
+                "starts_at": e["starts_at"], "location": e["location"],
+                "status": e["status"],
+            } for e in events],
             "tags": [{"id": t["id"], "facet": t["facet"], "name": t["name"],
                       "parent_id": t["parent_id"]} for t in tags],
             "authority_for": _authority_for(passages),
@@ -106,6 +128,33 @@ class FileCard:
                           "case_name": c["case_name"],
                           "citation": c["citation"]} for c in cited_by],
         }
+
+
+def _file_title(original_name: str) -> str:
+    """A non-judgment file's display title: the file name without its
+    extension, underscores as spaces ('meeting_letter_2027.pdf' →
+    'meeting letter 2027')."""
+    name = str(original_name or "")
+    if "." in name.rsplit("/", 1)[-1]:
+        name = name.rsplit(".", 1)[0]
+    name = name.replace("_", " ").strip()
+    return name or "Document"
+
+
+def _reader_summary(reader_json: str | None) -> str | None:
+    """The 2-line summary the reader's classifier stored for a client
+    document (reader_json.summary), masked for display; None for
+    judgments or when nothing was stored."""
+    if not reader_json:
+        return None
+    try:
+        data = json.loads(reader_json)
+    except (TypeError, ValueError):
+        return None
+    summary = data.get("summary") if isinstance(data, dict) else None
+    if not summary or not str(summary).strip():
+        return None
+    return mask_ids(str(summary))
 
 
 def _authority_for(passages) -> list[dict]:

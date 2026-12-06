@@ -213,6 +213,107 @@ def test_file_card_404(client):
     assert r.status_code == 404
 
 
+# -- file card for non-judgment documents (letters, notices) ---------------------
+
+
+@pytest.fixture()
+def client_letter(store):
+    """A client letter through the real pipeline: kind 'client', a
+    reader_json summary, a client tag and one proposed event."""
+    from anv.reader.tags import ensure_tag, tag_document
+
+    data = (FIXTURES / "s01_reported_mlj_star_pages.pdf").read_bytes()
+    with store.connect(write=True) as db:
+        doc_id = insert_document(db, store, "demo",
+                                 "meeting_letter_2027.pdf", data)
+        store_pdf(store, "demo", data)
+        db.execute(
+            "UPDATE documents SET kind = 'client',"
+            " doc_type = 'client_letter', status = 'processed',"
+            " reader_json = ? WHERE id = ?",
+            (json.dumps({"summary": "Meeting about the witness"
+                         " statements. Bring the originals."}),
+             doc_id))
+        tag_id = ensure_tag(db, "demo", "client", "Fiksyen Trading Sdn Bhd")
+        tag_document(db, doc_id, tag_id, source="ai")
+        db.execute(
+            "INSERT INTO events (workspace_id, kind, title, starts_at,"
+            " ends_at, location, summary, source_document_id, status)"
+            " VALUES ('demo', 'meeting', 'Client meeting',"
+            " '2027-01-05T15:00:00+08:00',"
+            " '2027-01-05T16:00:00+08:00', 'Fiksyen office',"
+            " 'Witness statements.', ?, 'proposed')", (doc_id,))
+        db.execute(
+            "INSERT INTO events (workspace_id, kind, title, starts_at,"
+            " source_document_id, status)"
+            " VALUES ('demo', 'hearing', 'Removed hearing',"
+            " '2027-02-01T09:00:00+08:00', ?, 'removed')", (doc_id,))
+    return store, doc_id
+
+
+def test_file_card_client_letter(client_letter):
+    """The card for a client letter: the title is the file name (no
+    extension, underscores as spaces), the reader summary is returned
+    masked, and this file's non-removed events are listed."""
+    store, doc_id = client_letter
+    card = FileCard(store).card("demo", doc_id)
+    assert card["doc_type"] == "client_letter"
+    assert card["title"] == "meeting letter 2027"
+    assert "witness statements" in (card["file_summary"] or "")
+    assert card["events"] and len(card["events"]) == 1   # removed one gone
+    ev = card["events"][0]
+    assert set(ev) >= {"id", "kind", "title", "starts_at", "location",
+                       "status"}
+    assert ev["title"] == "Client meeting" and ev["status"] == "proposed"
+    # existing fields kept
+    assert card["case_name"] is None
+    assert card["status"] == "processed"
+    assert any(t["facet"] == "client" for t in card["tags"])
+
+
+def test_file_card_client_letter_via_api(client_letter, client):
+    store, doc_id = client_letter
+    r = client.get(f"/api/demo/documents/{doc_id}")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["doc_type"] == "client_letter"
+    assert body["title"] == "meeting letter 2027"
+    assert body["file_summary"]
+    assert body["events"][0]["title"] == "Client meeting"
+
+
+def test_file_card_client_letter_masks_ids(store):
+    """An IC number inside a reader_json summary never reaches the card
+    unmasked (competition rule §16.2)."""
+    data = (FIXTURES / "s01_reported_mlj_star_pages.pdf").read_bytes()
+    with store.connect(write=True) as db:
+        doc_id = insert_document(db, store, "demo", "note.pdf", data)
+        store_pdf(store, "demo", data)
+        db.execute(
+            "UPDATE documents SET kind = 'client',"
+            " doc_type = 'client_letter', status = 'processed',"
+            " reader_json = ? WHERE id = ?",
+            (json.dumps({"summary": "Met the client, IC 991231-99-0001,"
+                         " at his office."}), doc_id))
+    card = FileCard(store).card("demo", doc_id)
+    assert "991231" not in card["file_summary"]
+    assert "[IC]" in card["file_summary"]
+
+
+def test_file_card_judgment_unchanged(library):
+    """The judgment card keeps its shape (title falls back to the case
+    name; no events, no file_summary)."""
+    store, fake, ids = library
+    doc_id = ids["s01_reported_mlj_star_pages.pdf"]
+    card = FileCard(store).card("demo", doc_id)
+    assert card["doc_type"] == "judgment"
+    assert card["title"] == card["case_name"]
+    assert "Fictional Pioneer" in card["title"]
+    assert card["events"] == []
+    assert card["file_summary"] is None
+    assert card["authority_for"]
+
+
 def test_brief_endpoint(library, client):
     store, fake, ids = library
     Indexer(store, IlmuWrapper(fake, store, "demo")).index("demo")
