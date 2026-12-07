@@ -116,7 +116,34 @@ export async function renderBrief(screen, question) {
   }
 }
 
+/* Claude polish (temporary, 7 Dec): when the brief has no points, nothing
+   in the library answers the question, so say so instead of showing a
+   file count and library-wide cases as if they matched. The proper search
+   fix (relevance floor) is ILMUcode's Prompt H. */
+function noAnswer(el, question) {
+  el.innerHTML = `
+    <div class="card fade">
+      <h3>Nothing in your library answers this</h3>
+      <p class="sub">Oratrice only answers from your own files, so it
+        won't guess. Nothing matched “${esc(question)}”.</p>
+      <div id="no-answer-ideas"></div>
+    </div>`;
+  api("/today").then((t) => {
+    const ideas = (t.folders || []).flatMap((f) => f.children || [])
+      .map((c) => c.name).filter(Boolean).slice(0, 3);
+    const box = el.querySelector("#no-answer-ideas");
+    if (box && ideas.length) {
+      box.innerHTML = `<div class="ideas ask-ideas"><span class="quiet">Try</span>
+        ${ideas.map((n) => `<a class="tagchip" href="#/research?q=${
+          encodeURIComponent(n)}">${esc(n)}</a>`).join("")}</div>`;
+    }
+  }).catch(() => {});
+}
+
 function renderBriefInto(el, brief, hits, question) {
+  const points = (brief.principles || []).length + (brief.for || []).length +
+    (brief.against || []).length;
+  if (!points) { noAnswer(el, question); return; }
   const src = (s) =>
     `<a class="srcchip" href="#/doc/${s.document_id}/passages?focus=${s.passage_id}"
         title="${escAttr(s.quote || "")}">
