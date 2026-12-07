@@ -7,7 +7,7 @@ import { api, WS } from "./api.js";
 
 export async function renderAgenda(screen) {
   screen.innerHTML = `
-    <h1>Agenda</h1>
+    <h1>Calendar</h1>
     <p class="sub">Dates ANV reads out of hearing notices, appointments
       and client letters.</p>
     <div id="proposal-list"></div>
@@ -36,6 +36,22 @@ export async function renderAgenda(screen) {
   }
 }
 
+/* Claude polish (4B, 7 Dec): the hearing's title and date open its file
+   (with a chevron), instead of a separate blue "open the file" link. */
+function eventHead(e) {
+  const body = `
+      <h3>${esc(e.title)}</h3>
+      <div class="meta">${esc(whenLabel(e))}${e.location
+        ? " · " + esc(e.location) : ""}</div>
+      ${e.summary ? `<div class="meta">${esc(e.summary)}</div>` : ""}`;
+  if (!e.source_document_id) return body;
+  return `
+      <a class="event-head" href="#/doc/${Number(e.source_document_id)}"
+         aria-label="${esc(e.title)}: open the file">
+        <span>${body}</span>
+        <span class="chev" aria-hidden="true">›</span></a>`;
+}
+
 function renderProposed(el, events) {
   if (!events.length) {
     el.innerHTML = `<div class="empty">Nothing needs your OK right
@@ -48,13 +64,7 @@ function renderProposed(el, events) {
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
-      <h3>${esc(e.title)}</h3>
-      <div class="meta">${esc(whenLabel(e))}${e.location
-        ? " · " + esc(e.location) : ""}</div>
-      ${e.summary ? `<div class="meta">${esc(e.summary)}</div>` : ""}
-      ${e.source_document_id
-        ? `<div class="meta"><a href="#/doc/${Number(e.source_document_id)}">
-            open the file</a></div>` : ""}
+      ${eventHead(e)}
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button class="btn primary" data-act="confirm">Approve</button>
         <button class="btn" data-act="remove">Not an event</button>
@@ -105,13 +115,7 @@ function renderUpcoming(el, events, sub) {
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
-      <h3>${esc(e.title)}</h3>
-      <div class="meta">${esc(whenLabel(e))}${e.location
-        ? " · " + esc(e.location) : ""}</div>
-      ${e.summary ? `<div class="meta">${esc(e.summary)}</div>` : ""}
-      ${e.source_document_id
-        ? `<div class="meta"><a href="#/doc/${Number(e.source_document_id)}">
-            open the file</a></div>` : ""}
+      ${eventHead(e)}
       ${e.google_url ? `<a class="btn" style="display:inline-block;
           margin-top:8px; text-decoration:none;"
           href="${esc(e.google_url)}" target="_blank" rel="noopener">

@@ -35,12 +35,12 @@ function briefSkeleton() {
 
 export async function renderResearch(screen) {
   screen.innerHTML = `
-    <h1>Research</h1>
+    <h1>Ask</h1>
     <p class="sub">Ask in BM or English. Every answer quotes your own
       files — nothing invented.</p>
     <div class="searchbar">
-      <input id="q" type="search" placeholder="e.g. cases on setting aside a default judgment"
-             autocomplete="off">
+      <input id="q" type="search" placeholder="Ask a legal question"
+             aria-label="Ask a legal question" autocomplete="off">
       <button class="btn primary" id="go">Search</button>
     </div>
     <div id="results"></div>`;
@@ -56,12 +56,35 @@ export async function renderResearch(screen) {
   };
   go.onclick = run;
   input.onkeydown = (e) => { if (e.key === "Enter") run(); };
-  results.innerHTML = '<div class="empty">Type a question to begin.</div>';
+  results.innerHTML = askStart([]);
+  // Claude polish (3B, 7 Dec; the owner may revisit this layout):
+  // example questions come from the library's own topics, never
+  // hardcoded, so the demo and his real workspace each suggest their own.
+  try {
+    const t = await api("/today");
+    const ideas = (t.folders || []).flatMap((f) => f.children || [])
+      .map((c) => c.name).filter(Boolean).slice(0, 3);
+    if (ideas.length && !location.hash.includes("?q=")) {
+      results.innerHTML = askStart(ideas);
+    }
+  } catch (_) { /* no examples is fine; the steps still show */ }
+}
+
+function askStart(ideas) {
+  return `
+    ${ideas.length ? `<div class="ideas ask-ideas"><span class="quiet">Try</span>
+      ${ideas.map((n) => `<a class="tagchip" href="#/research?q=${
+        encodeURIComponent(n)}">${esc(n)}</a>`).join("")}</div>` : ""}
+    <ol class="ask-steps">
+      <li>ANV finds the passages in your files that answer it.</li>
+      <li>You get a short brief, each point with its quote.</li>
+      <li>Tap a quote to see it in the judgment.</li>
+    </ol>`;
 }
 
 export async function renderBrief(screen, question) {
   screen.innerHTML = `
-    <h1>Research</h1>
+    <h1>Ask</h1>
     <div class="searchbar">
       <input id="q" type="search" value="${escAttr(question)}" autocomplete="off">
       <button class="btn primary" id="go">Search</button>

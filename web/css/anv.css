@@ -534,3 +534,16 @@ a.card.clickable:hover h3 { color: var(--accent); }
   .folder:hover { transform: none; }
   .spinner { animation-duration: 2.4s; }
 }
+
+/* -- file card head (Claude polish 1A, 7 Dec) ---------------------------- */
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+.card-head .sub { margin: 0; }
+.tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.tagrow .tagchip { margin: 0; padding: 6px 12px; font-size: 13px; color: var(--accent); text-decoration: none; }
+.ask-steps { margin: 18px 0 0; padding-left: 20px; color: var(--fg); font-size: 14px; line-height: 1.7; }
+.ask-ideas .tagchip { padding: 8px 12px; font-size: 13px; }
+.event-head { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; min-height: 44px; }
+.event-head > span:first-child { flex: 1; min-width: 0; }
+.event-head h3 { margin-top: 0; }
+.event-head .chev { color: var(--muted); font-size: 22px; line-height: 1; }
+.event-head:hover h3 { color: var(--accent); }

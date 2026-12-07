@@ -17,9 +17,10 @@ function whenMYT(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return String(iso || "");
   return d.toLocaleDateString("en-MY",
-    { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+    { weekday: "short", day: "numeric", month: "short", year: "numeric",
+      timeZone: "Asia/Kuala_Lumpur" })
     + " · " + d.toLocaleTimeString("en-MY",
-      { hour: "numeric", minute: "2-digit" });
+      { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" });
 }
 
 export async function renderCard(screen, id) {
@@ -45,15 +46,8 @@ function judgmentCard(card, id) {
     .filter(Boolean).map(esc).join(" · ");
   return `
       <h1>${esc(card.case_name || "Document")}</h1>
-      ${sub ? `<p class="sub">${sub}</p>` : ""}
-
-      <div class="card">
-        <h3>Tags</h3>
-        <div>${card.tags.map((t) => `
-          <a class="tagchip" href="#/library/tag/${t.id}">
-            ${esc(t.facet)} · ${esc(t.name)}</a>`).join("") ||
-          '<span class="meta">none yet</span>'}</div>
-      </div>
+      ${headRow(sub)}
+      ${tagRow(card.tags)}
 
       ${card.ai_summary ? `
       <div class="card">
@@ -67,6 +61,7 @@ function judgmentCard(card, id) {
         <div>${esc(card.summary)}</div>
       </div>` : ""}
 
+      ${card.authority_for.length ? `
       <div class="card">
         <h3>Authority for</h3>
         ${card.authority_for.map((a) => `
@@ -75,23 +70,42 @@ function judgmentCard(card, id) {
             <a class="srcchip"
                href="#/doc/${id}/passages?focus=${a.passage_id}">
               ${esc(a.pinpoint)}</a>
-          </div>`).join("") || '<span class="meta">—</span>'}
-      </div>
+          </div>`).join("")}
+      </div>` : ""}
 
+      ${citeCard("Cited in your library", card.cites)}
+      ${citeCard("Cited by (in your library)", card.cited_by)}`;
+}
+
+/* Claude polish (1A, 7 Dec): sections with nothing in them are left out
+   instead of showing a lone dash; Open PDF sits beside the citation. */
+function citeCard(title, rows) {
+  if (!rows || !rows.length) return "";
+  return `
       <div class="card">
-        <h3>Cited in your library</h3>
-        ${card.cites.map((c) => `
+        <h3>${esc(title)}</h3>
+        ${rows.map((c) => `
           <a class="meta clickable" href="#/doc/${c.document_id}">
-            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")
-          || '<span class="meta">—</span>'}
-        <h3 style="margin-top:12px">Cited by (in your library)</h3>
-        ${card.cited_by.map((c) => `
-          <a class="meta clickable" href="#/doc/${c.document_id}">
-            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")
-          || '<span class="meta">—</span>'}
-      </div>
+            ${esc(c.case_name)} ${esc(c.citation || "")}</a>`).join("")}
+      </div>`;
+}
 
-      <button class="btn primary" id="open-pdf">Open PDF</button>`;
+function headRow(sub) {
+  return `
+      <div class="card-head">
+        ${sub ? `<p class="sub">${sub}</p>` : ""}
+        <button class="btn primary" id="open-pdf">Open PDF</button>
+      </div>`;
+}
+
+/* Tag chips show the tag's own name; the facet (topic, court, …) is in
+   the tooltip, not printed as "topic · …". */
+function tagRow(tags) {
+  if (!tags || !tags.length) return "";
+  return `
+      <div class="tagrow">${tags.map((t) => `
+        <a class="tagchip" href="#/library/tag/${t.id}"
+           title="${esc(t.facet)}">${esc(t.name)}</a>`).join("")}</div>`;
 }
 
 function clientFileCard(card, id) {
@@ -104,8 +118,8 @@ function clientFileCard(card, id) {
   const events = card.events || [];
   return `
       <h1>${esc(card.title || "Document")}</h1>
-      <p class="sub">${[type, received].filter(Boolean).map(esc)
-        .join(" · ")}</p>
+      ${headRow([type, received].filter(Boolean).map(esc).join(" · "))}
+      ${tagRow(card.tags)}
 
       <div class="card">
         <h3>Summary</h3>
@@ -125,17 +139,7 @@ function clientFileCard(card, id) {
               <a class="tagchip" href="#/agenda">needs your OK</a>` : ""}
           </div>`).join("")
         : '<span class="meta">No dates found in this file</span>'}
-      </div>
-
-      <div class="card">
-        <h3>Tags</h3>
-        <div>${card.tags.map((t) => `
-          <a class="tagchip" href="#/library/tag/${t.id}">
-            ${esc(t.facet)} · ${esc(t.name)}</a>`).join("") ||
-          '<span class="meta">none yet</span>'}</div>
-      </div>
-
-      <button class="btn primary" id="open-pdf">Open PDF</button>`;
+      </div>`;
 }
 
 export async function renderViewer(screen, id, focus) {
