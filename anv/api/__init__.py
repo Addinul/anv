@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from anv import auth
@@ -26,6 +27,9 @@ _WS_PATH = re.compile(r"^/api/([^/]+)/")
 
 def create_app(store: Store, ilmu_client_factory=None) -> FastAPI:
     app = FastAPI(title="ANV", version="0.1.0")
+    # Compress CSS/JS/JSON over 1 KB: the app shell drops from ~27 KB to ~7 KB
+    # of CSS on a phone connection (Lighthouse "Enable text compression").
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     sessions = auth.Sessions(os.environ.get("SESSION_SECRET", "dev-secret"))
 
     # Area routers (§17.3): each area implements its API contract in
