@@ -6,7 +6,7 @@ import { renderInbox } from "./inbox.js";
 import { renderLibrary, renderTagView } from "./library.js";
 import { renderResearch, renderBrief } from "./research.js";
 import { renderCard, renderViewer } from "./document.js";
-import { renderLanding } from "./landing.js";
+import { showGate, closeGate } from "./gate.js";
 import { renderIlmu } from "./ilmu.js";
 import { renderToday } from "./today.js";
 import { renderNewPage } from "./new.js";
@@ -132,6 +132,12 @@ function escapeHtml(s) {
 // and unwired) and a successful sign-in reloaded back to the landing.
 // /api/real/inbox answers 503 (owner workspace not configured), 401 (not
 // signed in) or 200 (signed in).
+//
+// Claude polish (ILMUCODE-CL-LP): every visit starts at the landing gate
+// (web/js/gate.js), a page of its own. Nothing from inside the app is
+// rendered or fetched for display until the visitor picks the demo or
+// signs in. The choice is remembered for this tab only (sessionStorage),
+// so a reload goes straight back in but a new visit sees the gate again.
 const toggle = document.getElementById("ws-toggle");
 
 function startApp() {
@@ -146,9 +152,38 @@ function useWorkspace(ws) {
   location.reload();
 }
 
+function hasEntered() {
+  try { return !!sessionStorage.getItem("anv_entered"); } catch (e) { return false; }
+}
+
+// Shows the gate; true when the app can carry on in this page, false
+// when the page is reloading into the chosen workspace.
+async function passGate(mode) {
+  const choice = await showGate({ mode });
+  try { sessionStorage.setItem("anv_entered", "1"); } catch (e) { /* */ }
+  if (choice === "real" || choice !== WS) {
+    // a fresh sign-in or a switch of workspace: reload under the paper
+    // the gate has just faded in, so the hand-over has no flash
+    localStorage.setItem("anv_ws", choice);
+    location.reload();
+    return false;
+  }
+  closeGate();
+  return true;
+}
+
+function signOutToGate() {
+  try { sessionStorage.removeItem("anv_entered"); } catch (e) { /* */ }
+  localStorage.setItem("anv_ws", "demo");
+  location.hash = "";
+  location.reload();
+}
+
 async function boot() {
-  const status = await fetch("/api/real/inbox", { credentials: "same-origin" })
+  const statusReady = fetch("/api/real/inbox", { credentials: "same-origin" })
     .then((r) => r.status).catch(() => 0);
+  if (!hasEntered() && !(await passGate("choose"))) return;
+  const status = await statusReady;
   const configured = status === 200 || status === 401;
 
   if (WS === "real") {
@@ -157,12 +192,12 @@ async function boot() {
       toggle.hidden = false;
       toggle.onclick = async () => {
         await fetch("/api/real/logout", { method: "POST" }).catch(() => {});
-        useWorkspace("demo");
+        signOutToGate();
       };
       startApp();
     } else if (configured) {
       // session expired or never made: sign in again, or go to the demo
-      renderLanding(screen, () => useWorkspace("demo"));
+      await passGate("signin");
     } else {
       useWorkspace("demo");
     }
@@ -174,7 +209,7 @@ async function boot() {
     toggle.hidden = false;
     toggle.onclick = () => {
       if (status === 200) useWorkspace("real");
-      else renderLanding(screen, () => useWorkspace("demo"));
+      else passGate("signin");
     };
   }
   // Claude polish: say plainly that this is the public demo

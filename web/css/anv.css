@@ -218,45 +218,6 @@ body {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* -- landing / login -------------------------------------------------------- */
-/* From ILMUcode's design-refresh branch (owner's pick, 7 Dec): serif
-   wordmark, brass eyebrow, proof line under the actions. */
-.landing {
-  max-width: 440px; margin: 0 auto; padding: 64px 20px 40px; text-align: center;
-}
-.landing .landing-mark { font: 700 46px/1 var(--serif);
-  letter-spacing: .1em; color: var(--accent); margin: 0 0 6px; }
-.landing .eyebrow {
-  text-transform: uppercase; letter-spacing: .12em; font-size: 11.5px;
-  color: var(--brass-ink); font-weight: 600; margin: 0 0 20px;
-}
-.landing p.lede { color: var(--muted); font: 15.5px/1.6 var(--font);
-  max-width: 400px; margin: 0 auto 14px; }
-.landing .actions { display: flex; gap: 12px; justify-content: center; }
-.landing .actions .btn { min-height: 44px; padding: 10px 20px; font-size: 14.5px; }
-.landing .runs { font-size: 13px; color: var(--brass-ink); margin: 24px 0 0; }
-.landing .runs a { color: var(--brass-ink); text-decoration: none;
-  border-bottom: 1px solid var(--brass); padding-bottom: 1px; }
-.landing .runs a:hover { color: var(--accent); border-color: var(--accent); }
-.landing .login { margin-top: 36px; }
-.landing .login-label { display: block; margin-bottom: 8px; font-weight: 600;
-  font-size: 13.5px; }
-.landing .login form {
-  display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: center;
-}
-.landing .login input {
-  background: var(--bg-raised); border: 1px solid var(--line);
-  border-radius: 10px; color: var(--fg); font: 15px var(--font);
-  padding: 10px 12px; outline: none; min-width: 0; min-height: 44px; box-sizing: border-box;
-}
-.landing .login input:focus-visible { border-color: var(--accent); box-shadow: var(--ring); }
-.landing .login .btn { min-height: 44px; }
-.landing .login .error { margin-top: 8px; }
-@media (max-width: 700px) {
-  .landing { padding: 36px 20px 32px; }
-  .landing .landing-mark { font-size: 38px; }
-}
-
 /* -- iPhone sizing (the sidebar gives way to the tab bar, see below) ------- */
 @media (max-width: 700px) {
   .screen { padding: 16px 14px 80px; }
