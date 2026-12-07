@@ -369,6 +369,68 @@ def test_confirm_remove_and_audit(agenda, client, store):
     assert client.post("/api/demo/events/9999/confirm").status_code == 404
 
 
+def test_reschedule_confirms_new_datetime(agenda, client, store):
+    """Client fix: 'Set another date' moves the proposed hearing to a
+    new date and time, confirms it, keeps the duration and audits the
+    old values (so undo and the demo reset put it back)."""
+    eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
+    # '2027-01-12T09:30' from the fixture + a new 14:15 local time
+    r = client.post(f"/api/demo/events/{eid}/reschedule",
+                    json={"starts_at": "2027-01-20T14:15"})
+    assert r.status_code == 200
+    ev = r.json()
+    assert ev["status"] == "confirmed"
+    # MYT midnight for a bare date; a datetime carries +08:00
+    assert ev["starts_at"] == "2027-01-20T14:15:00+08:00"
+    # 09:30→10:30 (1h) before, 14:15→15:15 after
+    assert ev["ends_at"] == "2027-01-20T15:15:00+08:00"
+    # now in the confirmed list, gone from proposed
+    titles = [e["title"] for e in
+              client.get("/api/demo/events?status=confirmed").json()]
+    assert "CMM - Fiksyen v Fiksyen" in titles
+    assert client.get(
+        "/api/demo/events?status=proposed").json() == []
+    with store.connect() as db:
+        audit = db.execute(
+            "SELECT action, before_json, after_json FROM audit WHERE"
+            " target = ? ORDER BY id DESC", (f"events/{eid}",)).fetchone()
+        assert audit["action"] == "event.reschedule"
+        before = json.loads(audit["before_json"])
+        assert before["status"] == "proposed"
+        assert before["starts_at"] == "2027-01-12T09:30:00+08:00"
+    # undo restores both the status and the read date
+    r = client.post("/api/demo/events/undo", json={"event_id": eid})
+    assert r.json()["status"] == "proposed"
+    assert r.json()["starts_at"] == "2027-01-12T09:30:00+08:00"
+    assert r.json()["ends_at"] == "2027-01-12T10:30:00+08:00"
+
+
+def test_reschedule_bare_date_is_myt_midnight(agenda, client):
+    """A date with no time lands on the lawyer's midnight (MYT), not
+    UTC's."""
+    eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
+    r = client.post(f"/api/demo/events/{eid}/reschedule",
+                    json={"starts_at": "2027-02-01"})
+    assert r.status_code == 200
+    assert r.json()["starts_at"] == "2027-02-01T00:00:00+08:00"
+    # untimed events keep no end (fixture hearing has one; this asserts
+    # the parse, the duration path is covered above)
+
+
+def test_reschedule_validation_and_404(agenda, client):
+    eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
+    for bad in (None, "", "not a date", 12):
+        r = client.post(f"/api/demo/events/{eid}/reschedule",
+                        json={"starts_at": bad})
+        assert r.status_code == 422, bad
+    assert client.post(
+        "/api/demo/events/9999/reschedule",
+        json={"starts_at": "2027-01-20T14:15"}).status_code == 404
+    assert client.post(
+        "/api/nope/events/1/reschedule",
+        json={"starts_at": "2027-01-20T14:15"}).status_code == 404
+
+
 # -- the .ics feed ------------------------------------------------------------------
 
 
@@ -432,15 +494,25 @@ def test_ics_feed_workspace_isolation(agenda, client, feed_tokens):
 
 def test_demo_reset_puts_touched_dates_back(agenda, client, store):
     """Claude polish: the shared demo can be reset so the next visitor
-    has dates to approve again; the seeded 'confirmed' one stays."""
+    has dates to approve again; the seeded 'confirmed' one stays. A
+    rescheduled date also goes back to the date it was read with."""
     eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
     client.post(f"/api/demo/events/{eid}/confirm")
     client.post(f"/api/demo/events/{eid}/remove")
+    client.post(f"/api/demo/events/{eid}/undo")
+    client.post(f"/api/demo/events/{eid}/reschedule",
+                json={"starts_at": "2027-02-01T10:00"})
     assert client.get("/api/demo/events?status=proposed").json() == []
+    moved = [e for e in
+             client.get("/api/demo/events?status=confirmed").json()
+             if e["id"] == eid]
+    assert moved[0]["starts_at"] == "2027-02-01T10:00:00+08:00"
     r = client.post("/api/demo/events/reset")
     assert r.status_code == 200 and r.json()["reset"] == 1
     back = client.get("/api/demo/events?status=proposed").json()
     assert [e["id"] for e in back] == [eid]
+    assert back[0]["starts_at"] == "2027-01-12T09:30:00+08:00"
+    assert back[0]["ends_at"] == "2027-01-12T10:30:00+08:00"
     confirmed = client.get("/api/demo/events?status=confirmed").json()
     assert [e["title"] for e in confirmed] == ["Client meeting"]
     # never on the real workspace

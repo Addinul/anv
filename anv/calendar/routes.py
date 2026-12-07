@@ -1,12 +1,12 @@
-"""Wave 2: events API — proposed hearings/appointments, confirm/remove
-with audit + undo, and a Google-subscribable .ics feed.
+"""Wave 2: events API — proposed hearings/appointments, confirm/remove/
+reschedule with audit + undo, and a Google-subscribable .ics feed.
 
 Events are extracted by the reader (anv/reader/pipeline.py, feature
 "reader.events") and land in the existing events table as 'proposed'.
-GET /{ws}/events lists them, POST .../confirm and .../remove act on
-them (audit log, undo via the audit table). The .ics feed lives at
-/feeds/{token}.ics — OUTSIDE /api so Google Calendar can fetch it
-without a session cookie; the token matches env
+GET /{ws}/events lists them, POST .../confirm, .../remove and
+.../reschedule act on them (audit log, undo via the audit table). The
+.ics feed lives at /feeds/{token}.ics — OUTSIDE /api so Google Calendar
+can fetch it without a session cookie; the token matches env
 CALENDAR_FEED_TOKEN_REAL / CALENDAR_FEED_TOKEN_DEMO (constant-time
 compare, 404 otherwise).
 """
@@ -19,6 +19,7 @@ import os
 import re
 from datetime import datetime, timezone
 from urllib.parse import quote, urlencode
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import PlainTextResponse
@@ -192,6 +193,29 @@ def _is_bare_date(value: str) -> bool:
     return bool(_BARE_DATE.match(value or ""))
 
 
+MYT = ZoneInfo("Asia/Kuala_Lumpur")
+
+
+def _parse_reschedule(value) -> datetime:
+    """A date + optional time from the reschedule form. Bare dates mean
+    midnight MYT (the lawyer's own morning, never UTC), and the stored
+    value keeps the +08:00 offset like every other event. A wrong shape
+    is a 422 with a message the frontend shows inline."""
+    if not isinstance(value, str) or not value.strip():
+        raise HTTPException(422, "date and time required")
+    text = value.strip().replace(" ", "T")
+    try:
+        if _is_bare_date(text):
+            dt = datetime.fromisoformat(text + "T00:00:00")
+        else:
+            dt = datetime.fromisoformat(text)
+    except ValueError:
+        raise HTTPException(422, "not a valid date and time")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=MYT)
+    return dt
+
+
 def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
     """The calendar router. feed_only=True keeps only /feeds/{token}.ics
     (mounted at the app root, outside the /api workspace guard); the
@@ -285,7 +309,9 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
             _settle_siblings(db, workspace, row)
             store.log_audit(db, workspace, "user", "event.confirm",
                             f"events/{event_id}",
-                            before={"status": row["status"]},
+                            before={"status": row["status"],
+                                    "starts_at": row["starts_at"],
+                                    "ends_at": row["ends_at"]},
                             after={"status": "confirmed"})
             row = _event(db, workspace, event_id)
             return _event_row(row)
@@ -301,8 +327,46 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
             _settle_siblings(db, workspace, row)
             store.log_audit(db, workspace, "user", "event.remove",
                             f"events/{event_id}",
-                            before={"status": row["status"]},
+                            before={"status": row["status"],
+                                    "starts_at": row["starts_at"],
+                                    "ends_at": row["ends_at"]},
                             after={"status": "removed"})
+            row = _event(db, workspace, event_id)
+            return _event_row(row)
+
+    @api.post("/{workspace}/events/{event_id}/reschedule")
+    def reschedule_event(workspace: str, event_id: int, body: dict = None):
+        """Client fix (7 Dec): a proposed date can be set to another date
+        and time straight from the file card — rescheduling confirms it
+        for the new time and retires the old-time sibling proposals, like
+        confirm does. The old duration is kept; an untimed event stays
+        untimed."""
+        _check(workspace)
+        body = body or {}
+        when = _parse_reschedule(body.get("starts_at"))
+        starts_at = when.isoformat()
+        with store.connect(write=True) as db:
+            row = _event(db, workspace, event_id)
+            ends_at = None
+            if row["ends_at"]:
+                old = _dt(row["starts_at"]) if row["starts_at"] else None
+                end = _dt(row["ends_at"])
+                if old is not None:
+                    end = when + (end - old)
+                ends_at = end.isoformat()
+            db.execute(
+                "UPDATE events SET status = 'confirmed', starts_at = ?,"
+                " ends_at = ? WHERE id = ?",
+                (starts_at, ends_at, event_id))
+            _settle_siblings(db, workspace, row)
+            store.log_audit(db, workspace, "user", "event.reschedule",
+                            f"events/{event_id}",
+                            before={"status": row["status"],
+                                    "starts_at": row["starts_at"],
+                                    "ends_at": row["ends_at"]},
+                            after={"status": "confirmed",
+                                   "starts_at": starts_at,
+                                   "ends_at": ends_at})
             row = _event(db, workspace, event_id)
             return _event_row(row)
 
@@ -323,7 +387,7 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
                 "SELECT target, before_json FROM audit WHERE"
                 " workspace_id = ? AND action LIKE 'event.%'"
                 " ORDER BY id ASC", (workspace,)).fetchall()
-            first: dict[int, str] = {}
+            first: dict[int, dict] = {}
             for r in rows:
                 try:
                     event_id = int(r["target"].split("/", 1)[1])
@@ -331,12 +395,23 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
                     continue
                 if event_id not in first:
                     before = json.loads(r["before_json"] or "{}")
-                    first[event_id] = before.get("status", "proposed")
-            for event_id, status in first.items():
+                    first[event_id] = {
+                        "status": before.get("status", "proposed"),
+                        # a rescheduled event also goes back to the date
+                        # it was read with
+                        "starts_at": before.get("starts_at"),
+                        "ends_at": before.get("ends_at"),
+                    }
+            for event_id, back in first.items():
+                status = back["status"]
                 cur = db.execute(
-                    "UPDATE events SET status = ? WHERE id = ? AND"
-                    " workspace_id = ? AND status != ?",
-                    (status, event_id, workspace, status))
+                    "UPDATE events SET status = ?, starts_at ="
+                    " COALESCE(?, starts_at), ends_at ="
+                    " COALESCE(?, ends_at) WHERE id = ? AND"
+                    " workspace_id = ? AND (status != ? OR"
+                    " (status = 'confirmed' AND starts_at IS NOT ?))",
+                    (status, back["starts_at"], back["ends_at"], event_id,
+                     workspace, status, back["starts_at"]))
                 reset += cur.rowcount
             store.log_audit(db, workspace, "user", "demo.reset_events",
                             "events", after={"reset": reset})
@@ -344,7 +419,9 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
 
     @api.post("/{workspace}/events/undo")
     def undo_event(workspace: str, body: dict = None):
-        """Undo the last confirm/remove on an event (audit-driven)."""
+        """Undo the last confirm/remove/reschedule on an event
+        (audit-driven): status and, for a reschedule, the date and time
+        go back to what they were."""
         _check(workspace)
         body = body or {}
         event_id = body.get("event_id")
@@ -362,12 +439,18 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
             before = json.loads(entry["before_json"] or "{}")
             new_status = before.get("status", "proposed")
             db.execute(
-                "UPDATE events SET status = ? WHERE id = ?",
-                (new_status, event_id))
+                "UPDATE events SET status = ?, starts_at ="
+                " COALESCE(?, starts_at), ends_at = COALESCE(?, ends_at)"
+                " WHERE id = ?",
+                (new_status, before.get("starts_at"), before.get("ends_at"),
+                 event_id))
             store.log_audit(db, workspace, "user", "event.undo",
                             f"events/{event_id}",
-                            before={"status": row["status"]},
-                            after={"status": new_status},
+                            before={"status": row["status"],
+                                    "starts_at": row["starts_at"]},
+                            after={"status": new_status,
+                                   "starts_at": before.get("starts_at")
+                                   or row["starts_at"]},
                             undo_of=entry["id"])
             row = _event(db, workspace, event_id)
             return _event_row(row)
