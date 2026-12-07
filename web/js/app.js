@@ -90,7 +90,10 @@ function setActiveNav() {
     };
     phoneStatus.hidden = true;
   } else {
-    phoneTitle.textContent = "ANV";
+    // Claude polish (7 Dec): the wordmark with its tagline, as on the
+    // landing page
+    phoneTitle.innerHTML = '<span class="pb-mark">ANV</span>'
+      + '<span class="pb-tag">Your chambers, sorted</span>';
   }
 }
 

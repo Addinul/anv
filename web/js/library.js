@@ -16,11 +16,10 @@ export async function renderLibrary(screen, params) {
   screen.innerHTML = `
     <h1>Library</h1>
     <p class="sub" id="doccount"></p>
-    <p class="sub" style="margin:0 0 8px; font-size:0.85em; color:var(--muted);">
-      Open on laptop: this library can also live as real folders on your
-      computer — download the repo, then run
-      <code>python scripts\\anv_sync.py --workspace demo</code> (see the
-      README section "Folder sync on your laptop").</p>
+    <p class="sub" style="margin:0 0 12px; font-size:14px;">
+      Want these as folders on your laptop?
+      <a href="https://github.com/Addinul/anv#folder-sync-on-your-laptop"
+         target="_blank" rel="noopener">Set up folder sync</a></p>
     <div class="searchbar">
       <input id="q" type="search" autocomplete="off"
              placeholder="Search the library…">
