@@ -431,6 +431,15 @@ def test_reschedule_validation_and_404(agenda, client):
         json={"starts_at": "2027-01-20T14:15"}).status_code == 404
 
 
+
+def test_reschedule_refuses_an_ignored_date(agenda, client):
+    # Claude polish: an ignored date comes back via undo, not reschedule
+    eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
+    assert client.post(f"/api/demo/events/{eid}/remove").status_code == 200
+    r = client.post(f"/api/demo/events/{eid}/reschedule",
+                    json={"starts_at": "2027-01-20T14:15"})
+    assert r.status_code == 409
+
 # -- the .ics feed ------------------------------------------------------------------
 
 
@@ -499,7 +508,9 @@ def test_demo_reset_puts_touched_dates_back(agenda, client, store):
     eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
     client.post(f"/api/demo/events/{eid}/confirm")
     client.post(f"/api/demo/events/{eid}/remove")
-    client.post(f"/api/demo/events/{eid}/undo")
+    # Claude polish: the real undo route (the old "/{eid}/undo" was a 404)
+    assert client.post("/api/demo/events/undo",
+                       json={"event_id": eid}).status_code == 200
     client.post(f"/api/demo/events/{eid}/reschedule",
                 json={"starts_at": "2027-02-01T10:00"})
     assert client.get("/api/demo/events?status=proposed").json() == []

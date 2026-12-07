@@ -52,13 +52,10 @@ function wireEventActions(scope) {
         `<div class="error">${esc(err.message)}</div>`);
       buttons().forEach((b) => (b.disabled = false));
     };
-    const done = (ev) => {
-      // the endpoint returns the updated event; redraw this row only
-      const scopeNext = row.parentElement;
-      row.outerHTML = eventRow(ev);
-      wireEventActions(scopeNext || document.getElementById("screen")
-        || document);
-    };
+    // Claude polish: redraw the whole card, not just this row, because
+    // OK / another date also retires other proposals for the same slot
+    const done = () =>
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
     const okBtn = row.querySelector('[data-act="confirm"]');
     if (okBtn) okBtn.onclick = async () => {
       buttons().forEach((b) => (b.disabled = true));
@@ -73,7 +70,7 @@ function wireEventActions(scope) {
         `/events/${eventId}/remove`, { method: "POST" })); }
       catch (err) { fail(err); }
     };
-    wireReschedule(row, eventId, fail);
+    wireReschedule(row, eventId, fail, done);
   }
 }
 
@@ -99,7 +96,7 @@ function eventRow(e) {
       </div>`;
 }
 
-function wireReschedule(row, eventId, fail) {
+function wireReschedule(row, eventId, fail, done) {
   const openBtn = row.querySelector('[data-act="reschedule"]');
   if (!openBtn) return;
   const box = row.querySelector(".reschedule-box");
@@ -124,12 +121,12 @@ function wireReschedule(row, eventId, fail) {
     saveBtn.disabled = true;
     cancelBtn.disabled = true;
     try {
-      const ev = await api(`/events/${eventId}/reschedule`, {
+      await api(`/events/${eventId}/reschedule`, {
         method: "POST", body: JSON.stringify({ starts_at: input.value }) });
-      const scopeNext = row.parentElement;
-      row.outerHTML = eventRow(ev);
-      wireEventActions(scopeNext || document);
-    } catch (err) { fail(err); saveBtn.disabled = false; }
+      done();
+    } catch (err) {
+      fail(err); saveBtn.disabled = false; cancelBtn.disabled = false;
+    }
   };
 }
 

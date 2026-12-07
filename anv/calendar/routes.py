@@ -347,6 +347,11 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
         starts_at = when.isoformat()
         with store.connect(write=True) as db:
             row = _event(db, workspace, event_id)
+            # Claude polish: an ignored date comes back through undo on
+            # the Calendar, not through a reschedule
+            if row["status"] == "removed":
+                raise HTTPException(409, "this date was ignored; undo it"
+                                         " on the Calendar first")
             ends_at = None
             if row["ends_at"]:
                 old = _dt(row["starts_at"]) if row["starts_at"] else None
