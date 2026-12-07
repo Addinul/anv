@@ -1,6 +1,6 @@
 {
-  "name": "ANV — private research workspace",
-  "short_name": "ANV",
+  "name": "Oratrice — private research workspace",
+  "short_name": "Oratrice",
   "description": "Upload judgments, ask in BM or English, get a brief built only from your own files. Runs on ILMU.",
   "start_url": "/",
   "display": "standalone",

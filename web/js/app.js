@@ -23,7 +23,7 @@ const phoneStatus = document.getElementById("phone-status");
 wsLabel.textContent = WS;
 
 /* Sub-pages of Today (New / Folders / Update) show a back arrow and the
-   page title in the phone bar; every other screen shows "ANV". */
+   page title in the phone bar; every other screen shows "Oratrice". */
 const SUB_PAGES = {
   "#/new": "New",
   "#/folders": "Folders",
@@ -92,7 +92,7 @@ function setActiveNav() {
   } else {
     // Claude polish (7 Dec): the wordmark with its tagline, as on the
     // landing page
-    phoneTitle.innerHTML = '<span class="pb-mark">ANV</span>'
+    phoneTitle.innerHTML = '<span class="pb-mark">Oratrice</span>'
       + '<span class="pb-tag">Your chambers, sorted</span>';
   }
 }

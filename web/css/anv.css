@@ -45,7 +45,8 @@ body {
   position: sticky; top: 0; height: 100vh;
 }
 .brand { display: flex; align-items: baseline; gap: 8px; padding: 0 10px; }
-.brand-mark { font: 700 21px/1 var(--serif); letter-spacing: 0.06em; color: var(--accent); }
+/* Oratrice wordmark (owner, 7 Dec): Italianno script, as on the landing */
+.brand-mark { font: 400 34px/1 "Italianno", var(--serif); letter-spacing: 0; color: var(--accent); }
 .brand-sub {
   font-size: 11px; color: var(--muted); text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -365,7 +366,7 @@ body {
   .phone-bar { display: flex; align-items: center; gap: 8px;
     min-height: 56px; padding: 0 8px; border-bottom: 1px solid var(--line);
     background: var(--bg-raised); position: sticky; top: 0; z-index: 5; }
-  .phone-bar .brand-mark { font: 600 19px var(--serif); color: var(--accent);
+  .phone-bar .brand-mark { font: 400 30px "Italianno", var(--serif); color: var(--accent);
     letter-spacing: .04em; display: flex; align-items: center; gap: 2px; }
   .phone-bar .ib { width: 44px; height: 44px; border: 0; background: none;
     border-radius: 10px; display: flex; align-items: center;
@@ -544,6 +545,6 @@ a.card.clickable:hover h3 { color: var(--accent); }
 
 /* -- phone bar wordmark + tagline (Claude polish, 7 Dec) ------------------ */
 @media (max-width: 700px) {
-  .phone-bar .pb-mark { font: 700 21px/1 var(--serif); letter-spacing: .12em; color: var(--accent); padding-left: 8px; }
+  .phone-bar .pb-mark { font: 400 34px/1 "Italianno", var(--serif); letter-spacing: 0; color: var(--accent); padding-left: 8px; }
   .phone-bar .pb-tag { font: 600 10.5px/1 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--brass-ink); margin-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }

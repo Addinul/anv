@@ -76,7 +76,7 @@ function askStart(ideas) {
       ${ideas.map((n) => `<a class="tagchip" href="#/research?q=${
         encodeURIComponent(n)}">${esc(n)}</a>`).join("")}</div>` : ""}
     <ol class="ask-steps">
-      <li>ANV finds the passages in your files that answer it.</li>
+      <li>Oratrice finds the passages in your files that answer it.</li>
       <li>You get a short brief, each point with its quote.</li>
       <li>Tap a quote to see it in the judgment.</li>
     </ol>`;

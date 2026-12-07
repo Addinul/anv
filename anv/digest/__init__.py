@@ -263,7 +263,7 @@ def run_digest(store, workspace_id: str, slot: str | None, *,
     with store.connect() as db:
         today = build_today(db, workspace_id, now=now)
     text = compose(today, slot, app_url)
-    subject = f"ANV · {SLOTS.get(slot or '', 'Update')}"
+    subject = f"Oratrice · {SLOTS.get(slot or '', 'Update')}"
     discord = send_discord(text, workspace_id, transport=transport)
     email = send_email(text, workspace_id, subject, smtp_factory=smtp_factory)
     with store.connect(write=True) as db:

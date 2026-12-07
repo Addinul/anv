@@ -8,7 +8,7 @@ import { api, WS } from "./api.js";
 export async function renderAgenda(screen) {
   screen.innerHTML = `
     <h1>Calendar</h1>
-    <p class="sub">Dates ANV reads out of hearing notices, appointments
+    <p class="sub">Dates Oratrice reads out of hearing notices, appointments
       and client letters.</p>
     <div id="proposal-list"></div>
     <h2 style="font-size:1.05em; margin:18px 0 6px;">Coming up</h2>
