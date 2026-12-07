@@ -551,4 +551,6 @@ a.card.clickable:hover h3 { color: var(--accent); }
 
 /* Claude polish: the inline display:flex beat [hidden], so the reschedule
    picker showed before "Set another date" was tapped */
-.reschedule-box[hidden] { display: none; }
+.reschedule-box[hidden] { display: none !important; }
+.reschedule-box { flex-wrap: wrap; }
+.reschedule-box input { min-width: 0; flex: 1 1 200px; }
