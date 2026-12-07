@@ -418,14 +418,14 @@ body {
     padding-bottom: max(10px, env(safe-area-inset-bottom));
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     background: var(--bg-raised); border-top: 1px solid var(--line); }
-  .tabbar a { border: 0; background: none; font: 500 11.5px var(--font);
+  .tabbar a { border: 0; background: none; font: 500 12.5px var(--font);
     color: var(--muted); text-decoration: none; display: flex;
     flex-direction: column; align-items: center; justify-content: center;
-    gap: 4px; cursor: pointer; min-height: 44px; }
-  .tabbar a .mark { width: 22px; height: 4px; border-radius: 2px;
-    background: transparent; }
-  .tabbar a.active { color: var(--accent); }
-  .tabbar a.active .mark { background: var(--accent); }
+    gap: 3px; cursor: pointer; min-height: 44px;
+    transition: color var(--m-in) var(--ease); }
+  .tabicon { width: 22px; height: 22px; flex: none; }
+  .tabbar a:active, .tabbar a.active { color: var(--accent); }
+  .tabbar a.active .tabicon { stroke-width: 2.2; }
   .screen { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 
