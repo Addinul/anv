@@ -83,7 +83,20 @@ function renderProposed(el, events) {
       ${eventHead(e)}
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button class="btn primary" data-act="confirm">Approve</button>
+        <button class="btn" data-act="reschedule">Set another
+          date</button>
         <button class="btn" data-act="remove">Not an event</button>
+      </div>
+      <div class="reschedule-box" hidden
+           style="display:flex; gap:8px; margin-top:8px;
+                  align-items:center;">
+        <input type="datetime-local" aria-label="New date and time"
+               style="background:var(--bg-raised);
+                      border:1px solid var(--line);
+                      border-radius:9px; color:var(--fg);
+                      font:14px var(--font); padding:8px 10px;">
+        <button class="btn primary" data-act="save">Save</button>
+        <button class="btn" data-act="cancel">Cancel</button>
       </div>`;
     card.querySelector('[data-act="confirm"]').onclick = async () => {
       await act(card, e, "confirm");
@@ -91,8 +104,47 @@ function renderProposed(el, events) {
     card.querySelector('[data-act="remove"]').onclick = async () => {
       await act(card, e, "remove");
     };
+    wireReschedule(card, e);
     el.appendChild(card);
   }
+}
+
+/* Client fix (7 Dec): the same three choices on the Calendar card —
+   a reschedule confirms the event at a new date and time. */
+function wireReschedule(card, e) {
+  const openBtn = card.querySelector('[data-act="reschedule"]');
+  const box = card.querySelector(".reschedule-box");
+  const input = box.querySelector("input");
+  const saveBtn = box.querySelector('[data-act="save"]');
+  const cancelBtn = box.querySelector('[data-act="cancel"]');
+  openBtn.onclick = () => {
+    openBtn.hidden = true;
+    box.hidden = false;
+    input.focus();
+  };
+  cancelBtn.onclick = () => {
+    box.hidden = true;
+    openBtn.hidden = false;
+  };
+  saveBtn.onclick = async () => {
+    if (!input.value) {
+      card.insertAdjacentHTML("beforeend",
+        '<div class="error">Pick a date first</div>');
+      return;
+    }
+    saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    try {
+      await api(`/events/${Number(e.id)}/reschedule`, {
+        method: "POST", body: JSON.stringify({ starts_at: input.value }) });
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    } catch (err) {
+      saveBtn.disabled = false;
+      cancelBtn.disabled = false;
+      card.insertAdjacentHTML("beforeend",
+        `<div class="error">${esc(err.message)}</div>`);
+    }
+  };
 }
 
 async function act(card, event, action) {

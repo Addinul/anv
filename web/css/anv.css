@@ -548,3 +548,7 @@ a.card.clickable:hover h3 { color: var(--accent); }
   .phone-bar .pb-mark { font: 400 34px/1 "Italianno", var(--serif); letter-spacing: 0; color: var(--accent); padding-left: 8px; }
   .phone-bar .pb-tag { font: 600 10.5px/1 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--brass-ink); margin-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }
+
+/* Claude polish: the inline display:flex beat [hidden], so the reschedule
+   picker showed before "Set another date" was tapped */
+.reschedule-box[hidden] { display: none; }

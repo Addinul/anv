@@ -35,9 +35,99 @@ export async function renderCard(screen, id) {
     screen.querySelector("#open-pdf").onclick = () => {
       window.open(`/api/${WS}/documents/${id}/pdf`, "_blank");
     };
+    wireEventActions(screen);
   } catch (err) {
     screen.innerHTML = `<div class="empty error">${esc(err.message)}</div>`;
   }
+}
+
+/* Client fix (7 Dec): a proposed date can be OK'd, set to another date,
+   or ignored right here on the file card — no detour to the Calendar. */
+function wireEventActions(scope) {
+  for (const row of scope.querySelectorAll("[data-event]")) {
+    const eventId = Number(row.dataset.event);
+    const buttons = () => row.querySelectorAll("button");
+    const fail = (err) => {
+      row.insertAdjacentHTML("beforeend",
+        `<div class="error">${esc(err.message)}</div>`);
+      buttons().forEach((b) => (b.disabled = false));
+    };
+    // Claude polish: redraw the whole card, not just this row, because
+    // OK / another date also retires other proposals for the same slot
+    const done = () =>
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    const okBtn = row.querySelector('[data-act="confirm"]');
+    if (okBtn) okBtn.onclick = async () => {
+      buttons().forEach((b) => (b.disabled = true));
+      try { done(await api(
+        `/events/${eventId}/confirm`, { method: "POST" })); }
+      catch (err) { fail(err); }
+    };
+    const ignoreBtn = row.querySelector('[data-act="remove"]');
+    if (ignoreBtn) ignoreBtn.onclick = async () => {
+      buttons().forEach((b) => (b.disabled = true));
+      try { done(await api(
+        `/events/${eventId}/remove`, { method: "POST" })); }
+      catch (err) { fail(err); }
+    };
+    wireReschedule(row, eventId, fail, done);
+  }
+}
+
+function eventRow(e) {
+  const when = `${esc(whenMYT(e.starts_at))}${e.location
+    ? " · " + esc(e.location) : ""}`;
+  if (e.status === "removed") {
+    return `
+      <div data-event="${e.id}" style="margin-bottom:10px">
+        <div>${esc(e.title)}</div>
+        <span class="meta">${when}</span>
+        <a class="tagchip" href="#/agenda" title="Bring it back on the
+           Calendar page">ignored — undo on Calendar</a>
+      </div>`;
+  }
+  return `
+      <div data-event="${e.id}" style="margin-bottom:10px">
+        <div>${esc(e.title)}</div>
+        <span class="meta">${when}</span>
+        <span class="tagchip" style="color:var(--accent);
+          border-color:var(--accent); cursor:default;">on your
+          calendar</span>
+      </div>`;
+}
+
+function wireReschedule(row, eventId, fail, done) {
+  const openBtn = row.querySelector('[data-act="reschedule"]');
+  if (!openBtn) return;
+  const box = row.querySelector(".reschedule-box");
+  const input = box?.querySelector("input");
+  const saveBtn = box?.querySelector('[data-act="save"]');
+  const cancelBtn = box?.querySelector('[data-act="cancel"]');
+  openBtn.onclick = () => {
+    openBtn.hidden = true;
+    box.hidden = false;
+    input.focus();
+  };
+  cancelBtn.onclick = () => {
+    box.hidden = true;
+    openBtn.hidden = false;
+  };
+  saveBtn.onclick = async () => {
+    if (!input.value) {
+      row.insertAdjacentHTML("beforeend",
+        '<div class="error">Pick a date first</div>');
+      return;
+    }
+    saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    try {
+      await api(`/events/${eventId}/reschedule`, {
+        method: "POST", body: JSON.stringify({ starts_at: input.value }) });
+      done();
+    } catch (err) {
+      fail(err); saveBtn.disabled = false; cancelBtn.disabled = false;
+    }
+  };
 }
 
 function judgmentCard(card, id) {
@@ -130,15 +220,39 @@ function clientFileCard(card, id) {
 
       <div class="card">
         <h3>Dates from this file</h3>
-        ${events.length ? events.map((e) => `
-          <div style="margin-bottom:10px">
-            <div>${esc(e.title)}</div>
-            <span class="meta">${esc(whenMYT(e.starts_at))}${e.location
-              ? " · " + esc(e.location) : ""}</span>
-            ${e.status === "proposed" ? `
-              <a class="tagchip" href="#/agenda">needs your OK</a>` : ""}
-          </div>`).join("")
+        ${events.length ? events.map((e) => proposedRow(e)).join("")
         : '<span class="meta">No dates found in this file</span>'}
+      </div>`;
+}
+
+/* A proposed date carries its own controls: OK (approve), Set another
+   date (reschedule — inline date+time picker, no page change) and
+   Ignore. Confirmed dates just say they're on the calendar. */
+function proposedRow(e) {
+  const when = `${esc(whenMYT(e.starts_at))}${e.location
+    ? " · " + esc(e.location) : ""}`;
+  if (e.status !== "proposed") return eventRow(e);
+  return `
+      <div data-event="${e.id}" style="margin-bottom:10px">
+        <div>${esc(e.title)}</div>
+        <span class="meta">${when}</span>
+        <div style="display:flex; gap:8px; margin-top:6px;">
+          <button class="btn primary" data-act="confirm">OK</button>
+          <button class="btn" data-act="reschedule">Set another
+            date</button>
+          <button class="btn" data-act="remove">Ignore</button>
+        </div>
+        <div class="reschedule-box" hidden
+             style="display:flex; gap:8px; margin-top:8px;
+                    align-items:center;">
+          <input type="datetime-local" aria-label="New date and time"
+                 style="background:var(--bg-raised);
+                        border:1px solid var(--line);
+                        border-radius:9px; color:var(--fg);
+                        font:14px var(--font); padding:8px 10px;">
+          <button class="btn primary" data-act="save">Save</button>
+          <button class="btn" data-act="cancel">Cancel</button>
+        </div>
       </div>`;
 }
 
