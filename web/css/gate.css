@@ -40,52 +40,30 @@ html:not(.entered) body { background: #0c0a08; }
   background: radial-gradient(closest-side, rgba(12,10,8,.78),
     rgba(12,10,8,.45) 60%, rgba(12,10,8,0));
 }
-.gate-pic { position: absolute; }
-#gate[data-bg="horizon"] .gate-pic,
-#gate[data-bg="horizon-purple"] .gate-pic {
-  left: -6%; right: -6%; bottom: -120px; height: 380px;
+/* The horizon breathes (owner + the lawyer's pick, 7 Dec): ILMU's planet in
+   gold underneath, a purple copy on top that fades out and back in, so the
+   light goes purple -> gold -> purple every 12s. Pixels rise off it. */
+.gate-pic {
+  position: absolute; left: -6%; right: -6%; bottom: -120px; height: 380px;
   background: url("/img/landing/horizon-brass.jpg") center bottom / cover no-repeat;
   -webkit-mask-image: linear-gradient(to top, #000 55%, transparent 100%);
   mask-image: linear-gradient(to top, #000 55%, transparent 100%);
   animation: gate-horizon 9s ease-in-out infinite;
 }
-#gate[data-bg="horizon-purple"] .gate-pic {
-  background-image: url("/img/landing/horizon-purple.jpg");
-}
-#gate[data-bg="hibiscus"] .gate-pic {
-  right: -30px; bottom: -40px; width: 760px; height: 404px;
-  background: url("/img/landing/hibiscus-brass.jpg") right bottom / contain no-repeat;
-  image-rendering: pixelated; opacity: .8;
-  -webkit-mask-image: radial-gradient(ellipse 75% 90% at 75% 100%, #000 45%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 90% at 75% 100%, #000 45%, transparent 100%);
-  transform-origin: 80% 100%;
-  animation: gate-sway 12s ease-in-out infinite;
-}
-#gate[data-bg="sculpture"] .gate-pic {
-  right: -60px; top: -40px; width: 760px; height: calc(100% + 80px);
-  background: url("/img/landing/sculpture.jpg") center / cover no-repeat;
-  opacity: .85;
-  -webkit-mask-image: linear-gradient(to left, #000 30%, transparent 95%);
-  mask-image: linear-gradient(to left, #000 30%, transparent 95%);
-  animation: gate-kenburns 28s ease-in-out infinite alternate;
+.gate-pur { position: absolute; inset: 0; animation: gate-breath-colour 12s ease-in-out infinite; }
+.gate-pur .gate-pic { background-image: url("/img/landing/horizon-purple.jpg"); }
+.gate-pur .gate-glow {
+  background: radial-gradient(closest-side, rgba(150,120,255,.20),
+    rgba(150,120,255,.07) 50%, rgba(12,10,8,0) 100%);
 }
 .gate-dust { position: absolute; inset: 0; overflow: hidden; }
 .gate-p {
-  position: absolute; animation-timing-function: linear;
-  animation-iteration-count: infinite;
+  position: absolute; background: var(--g-brass-hi);
+  box-shadow: 0 0 8px rgba(227,200,143,.6);
+  animation: gate-pixel linear infinite;
 }
-.gate-p-mote {
-  border-radius: 50%; background: var(--g-brass-hi);
-  box-shadow: 0 0 6px rgba(227,200,143,.8); animation-name: gate-mote;
-}
-.gate-p-pixel {
-  background: var(--g-brass-hi); box-shadow: 0 0 8px rgba(227,200,143,.6);
-  animation-name: gate-pixel;
-}
-#gate[data-bg="horizon-purple"] .gate-p-pixel {
-  background: #b9a6ff; box-shadow: 0 0 8px rgba(160,130,255,.6);
-}
-.gate-p-petal { background: #f0d9a0; animation-name: gate-petal; }
+.gate-pur .gate-p { background: #b9a6ff; box-shadow: 0 0 8px rgba(160,130,255,.6); }
+@keyframes gate-breath-colour { 0%, 100% { opacity: 1; } 40%, 60% { opacity: 0; } }
 
 /* -- top bar: language switch --------------------------------------------- */
 .gate-top {
@@ -115,8 +93,8 @@ html:not(.entered) body { background: #0c0a08; }
   stroke-dasharray: 420;
 }
 .gate-mark {
-  display: flex; margin: 18px 0 0;
-  font: 600 96px/1 var(--serif); letter-spacing: .04em;
+  display: flex; margin: 14px 0 0;
+  font: 400 132px/1 "Italianno", var(--serif); letter-spacing: 0;
 }
 .gate-sheen {
   background: linear-gradient(100deg, var(--g-ivory) 40%, #fff8e6 47%,
@@ -246,26 +224,16 @@ html:not(.entered) body { background: #0c0a08; }
 @keyframes gate-sheen { 0%, 72% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
 @keyframes gate-breathe { 0%, 100% { opacity: .6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes gate-horizon { 0%, 100% { opacity: .75; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-6px); } }
-@keyframes gate-sway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-1.2deg); } }
-@keyframes gate-kenburns { from { transform: scale(1) translateX(0); } to { transform: scale(1.12) translateX(-30px); } }
-@keyframes gate-mote {
-  0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .8; } 85% { opacity: .6; }
-  100% { transform: translate(24px, -220px); opacity: 0; }
-}
 @keyframes gate-pixel {
   0% { transform: translateY(0); opacity: 0; } 10% { opacity: .9; } 45% { opacity: .25; }
   60% { opacity: .95; } 100% { transform: translateY(-300px); opacity: 0; }
-}
-@keyframes gate-petal {
-  0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: .95; }
-  100% { transform: translate(-160px, -260px); opacity: 0; }
 }
 
 /* -- phone -------------------------------------------------------------- */
 @media (max-width: 700px) {
   .gate-top { padding: 16px 20px 0; }
   .gate-main { padding: 0 24px; margin-top: 0; }
-  .gate-mark { font-size: 76px; }
+  .gate-mark { font-size: 92px; }
   .gate-quill { width: 52px; height: 52px; }
   .gate-head { font-size: 24px; }
   .gate-line { font-size: 15px; }
@@ -278,16 +246,11 @@ html:not(.entered) body { background: #0c0a08; }
   .gate-foot img { height: 20px; }
   .gate-glow { width: 700px; height: 620px; margin: -310px 0 0 -350px; }
   .gate-pool { width: 520px; height: 600px; margin: -300px 0 0 -260px; }
-  #gate[data-bg="horizon"] .gate-pic,
-  #gate[data-bg="horizon-purple"] .gate-pic {
-    left: -60%; right: -60%; height: 300px; bottom: -110px;
-  }
-  #gate[data-bg="hibiscus"] .gate-pic { width: 420px; height: 224px; right: -90px; bottom: -50px; opacity: .45; }
-  #gate[data-bg="sculpture"] .gate-pic { width: 100%; right: -40%; opacity: .6; }
+  .gate-pic { left: -60%; right: -60%; height: 300px; bottom: -110px; }
 }
 @media (max-height: 700px) {
   .gate-main { margin-top: 0; }
-  .gate-mark { font-size: 60px; margin-top: 12px; }
+  .gate-mark { font-size: 80px; margin-top: 8px; }
   .gate-quill { width: 40px; height: 40px; }
   .gate-rule { margin: 16px 0 14px; }
   .gate-head { margin-top: 12px; font-size: 22px; }
@@ -295,8 +258,7 @@ html:not(.entered) body { background: #0c0a08; }
   .gate-actions { margin-top: 22px; gap: 10px; }
   .gate-btn { min-height: 48px; }
   .gate-foot { padding-bottom: 16px; }
-  #gate[data-bg="horizon"] .gate-pic,
-  #gate[data-bg="horizon-purple"] .gate-pic { bottom: -160px; }
+  .gate-pic { bottom: -125px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

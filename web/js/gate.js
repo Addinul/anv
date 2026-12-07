@@ -2,10 +2,10 @@
    shown on every visit before anything from inside the app loads. The
    visitor picks "Try the demo" or "Sign in"; the password box appears
    only after Sign in. Owner-picked from the mock-up canvas: look A
-   ("Chambers at night"), word set 2, animation 5 + 6 (A, N, V come into
-   focus, a light sweeps the wordmark, brass dust drifts through a
-   breathing glow) over one of ILMU's pictures blended in brass. EN/BM
-   switch replays the intro in the new language. Plain CSS animation,
+   ("Chambers at night"), word set 2, the name Oratrice in Italianno
+   script coming into focus with a light sweep, and ILMU's planet along
+   the bottom breathing purple -> gold -> purple with pixels rising off
+   it. EN/BM switch replays the intro in the new language. Plain CSS animation,
    no library; prefers-reduced-motion stills everything.
 
    showGate({ mode }) resolves with "demo" or "real" once the hand-over
@@ -46,12 +46,6 @@ const WORDS = {
   },
 };
 
-/* The four backgrounds still in the running. ?bg=<name> picks one so the
-   owner can show people each version; the owner's final pick becomes the
-   only one. */
-const BACKGROUNDS = ["horizon", "hibiscus", "sculpture", "horizon-purple"];
-const DEFAULT_BG = "horizon";
-
 const QUILL_PATH =
   "M0 0 C18 -28 40 -58 82 -80 C86 -64 76 -48 60 -40 L68 -38" +
   " C56 -26 40 -20 26 -18 L32 -14 C22 -8 12 -4 0 0 Z";
@@ -60,11 +54,6 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
               '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-function pickBackground() {
-  const q = new URLSearchParams(location.search).get("bg");
-  return BACKGROUNDS.includes(q) ? q : DEFAULT_BG;
 }
 
 /* Small seeded random so the particles sit in the same places every
@@ -77,23 +66,15 @@ function seeded(seed) {
   };
 }
 
-function particles(bg, phone) {
-  const rnd = seeded(bg.length * 97 + 7);
+function particles(seed, phone) {
+  const rnd = seeded(seed);
   const between = (a, b) => a + rnd() * (b - a);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
-  // pixels for the pixel pictures, round dust for the sculpture
-  const kind = bg === "sculpture" ? "mote" : bg === "hibiscus" ? "petal" : "pixel";
-  const count = phone ? 14 : 26;
-  const area = {
-    pixel: [[6, 94], [70, 96]],
-    petal: [[55, 94], [62, 96]],
-    mote: [[38, 98], [20, 95]],
-  }[kind];
   let out = "";
-  for (let i = 0; i < count; i++) {
-    const size = kind === "mote" ? pick([2, 3, 3, 4]) : pick([3, 4, 4, 6]);
-    out += `<span class="gate-p gate-p-${kind}" style="left:${between(...area[0]).toFixed(1)}%;`
-      + `top:${between(...area[1]).toFixed(1)}%;width:${size}px;height:${size}px;`
+  for (let i = 0; i < (phone ? 14 : 26); i++) {
+    const size = pick([3, 4, 4, 6]);
+    out += `<span class="gate-p" style="left:${between(6, 94).toFixed(1)}%;`
+      + `top:${between(70, 96).toFixed(1)}%;width:${size}px;height:${size}px;`
       + `animation-duration:${between(9, 17).toFixed(1)}s;`
       + `animation-delay:-${between(0, 16).toFixed(1)}s"></span>`;
   }
@@ -108,21 +89,23 @@ function langNow() {
 export function showGate({ mode = "choose" } = {}) {
   return new Promise((resolve) => {
     const gate = document.getElementById("gate");
-    const bg = pickBackground();
     const phone = matchMedia("(max-width: 700px)").matches;
     let lang = langNow();
     let view = mode === "signin" ? "signin" : "choose";
     let run = 0;
     let busy = false;
 
-    gate.dataset.bg = bg;
     gate.hidden = false;
     document.documentElement.lang = lang === "bm" ? "ms" : "en";
     gate.innerHTML = `
       <div class="gate-bg" aria-hidden="true">
         <div class="gate-pic"></div>
         <div class="gate-glow"></div>
-        <div class="gate-dust">${particles(bg, phone)}</div>
+        <div class="gate-dust">${particles(7, phone)}</div>
+        <div class="gate-pur">
+          <div class="gate-pic"></div><div class="gate-glow"></div>
+          <div class="gate-dust">${particles(7, phone)}</div>
+        </div>
         <div class="gate-pool"></div>
       </div>
       <header class="gate-top">
@@ -147,10 +130,8 @@ export function showGate({ mode = "choose" } = {}) {
       const mark = `
         <svg class="gate-quill" width="64" height="64" viewBox="-4 -86 94 92" aria-hidden="true">
           <path d="${QUILL_PATH}"/></svg>
-        <h1 class="gate-mark" aria-label="ANV">
-          <span class="gate-l l1"><span class="gate-sheen">A</span></span><span
-            class="gate-l l2"><span class="gate-sheen">N</span></span><span
-            class="gate-l l3"><span class="gate-sheen">V</span></span>
+        <h1 class="gate-mark" aria-label="Oratrice">
+          <span class="gate-l l1"><span class="gate-sheen">Oratrice</span></span>
         </h1>
         <div class="gate-rule"></div>
         <p class="gate-eyebrow gate-in i2">${esc(t.eyebrow)}</p>`;
