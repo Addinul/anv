@@ -134,21 +134,21 @@ function renderFeed(el, url) {
         font-size:0.85em; word-break:break-all;">${esc(url)}</code>`;
 }
 
+// Same clock as Today: Malaysian time, day-month order, whatever the
+// phone's own locale or time zone (a US-locale browser showed "Dec 10, 7:36 AM").
+const TZ = "Asia/Kuala_Lumpur";
+const fmtDate = new Intl.DateTimeFormat("en-GB", { weekday: "short",
+  day: "numeric", month: "short", year: "numeric", timeZone: TZ });
+const fmtTime = new Intl.DateTimeFormat("en-GB", { hour: "numeric",
+  minute: "2-digit", hour12: true, timeZone: TZ });
+
 function whenLabel(e) {
   const d = new Date(e.starts_at);
   if (isNaN(d)) return String(e.starts_at || "");
-  const date = d.toLocaleDateString(undefined,
-    { weekday: "short", day: "numeric", month: "short",
-      year: "numeric" });
-  const time = d.toLocaleTimeString(undefined,
-    { hour: "numeric", minute: "2-digit" });
-  let label = `${date} · ${time}`;
+  let label = `${fmtDate.format(d)} · ${fmtTime.format(d)}`;
   if (e.ends_at) {
     const end = new Date(e.ends_at);
-    if (!isNaN(end)) {
-      label += `–${end.toLocaleTimeString(undefined,
-        { hour: "numeric", minute: "2-digit" })}`;
-    }
+    if (!isNaN(end)) label += `–${fmtTime.format(end)}`;
   }
   return label;
 }
