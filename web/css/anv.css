@@ -547,3 +547,9 @@ a.card.clickable:hover h3 { color: var(--accent); }
 .event-head h3 { margin-top: 0; }
 .event-head .chev { color: var(--muted); font-size: 22px; line-height: 1; }
 .event-head:hover h3 { color: var(--accent); }
+
+/* -- phone bar wordmark + tagline (Claude polish, 7 Dec) ------------------ */
+@media (max-width: 700px) {
+  .phone-bar .pb-mark { font: 700 21px/1 var(--serif); letter-spacing: .12em; color: var(--accent); padding-left: 8px; }
+  .phone-bar .pb-tag { font: 600 10.5px/1 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--brass-ink); margin-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+}
