@@ -17,9 +17,7 @@ def test_gate_files_served(client):
     for path in ("/js/gate.js", "/css/gate.css",
                  "/img/landing/ilmucode-logo-white.png",
                  "/img/landing/horizon-brass.jpg",
-                 "/img/landing/horizon-purple.jpg",
-                 "/img/landing/hibiscus-brass.jpg",
-                 "/img/landing/sculpture.jpg"):
+                 "/img/landing/horizon-purple.jpg"):
         assert client.get(path).status_code == 200, path
 
 
@@ -35,3 +33,9 @@ def test_gate_has_both_languages(client):
                   "Setiap hujah, berpaut pada sumbernya.", "Cuba demo",
                   "Powered by", "Dikuasakan oleh"):
         assert words in js
+
+
+def test_gate_wordmark_is_oratrice(client):
+    js = client.get("/js/gate.js").text
+    assert "Oratrice" in js
+    assert "?bg=" not in js
