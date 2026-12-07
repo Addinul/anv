@@ -308,6 +308,40 @@ def make_router(store: Store, *, feed_only: bool = False) -> APIRouter:
 
     # -- undo via the audit table ------------------------------------------------
 
+    @api.post("/{workspace}/events/reset")
+    def reset_demo_events(workspace: str):
+        """Claude polish (7 Dec): the public demo is one shared workspace,
+        so once a visitor approves a date the next visitor has nothing to
+        approve. Put every demo date the visitors touched back to how it
+        first stood (its oldest audited status). Demo only."""
+        _check(workspace)
+        if workspace != "demo":
+            raise HTTPException(404, "not found")
+        reset = 0
+        with store.connect(write=True) as db:
+            rows = db.execute(
+                "SELECT target, before_json FROM audit WHERE"
+                " workspace_id = ? AND action LIKE 'event.%'"
+                " ORDER BY id ASC", (workspace,)).fetchall()
+            first: dict[int, str] = {}
+            for r in rows:
+                try:
+                    event_id = int(r["target"].split("/", 1)[1])
+                except (IndexError, ValueError):
+                    continue
+                if event_id not in first:
+                    before = json.loads(r["before_json"] or "{}")
+                    first[event_id] = before.get("status", "proposed")
+            for event_id, status in first.items():
+                cur = db.execute(
+                    "UPDATE events SET status = ? WHERE id = ? AND"
+                    " workspace_id = ? AND status != ?",
+                    (status, event_id, workspace, status))
+                reset += cur.rowcount
+            store.log_audit(db, workspace, "user", "demo.reset_events",
+                            "events", after={"reset": reset})
+        return {"reset": reset}
+
     @api.post("/{workspace}/events/undo")
     def undo_event(workspace: str, body: dict = None):
         """Undo the last confirm/remove on an event (audit-driven)."""

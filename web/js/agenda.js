@@ -15,11 +15,27 @@ export async function renderAgenda(screen) {
     <p class="sub" id="upcoming-sub" style="margin:0 0 8px;"></p>
     <div id="upcoming-list"></div>
     <div id="feed-box" class="card" style="margin-top:18px;
-        background:#f8fafc;"></div>`;
+        background:#f8fafc;"></div>
+    ${WS === "demo" ? `<p class="sub" style="margin-top:14px;">
+      This demo is shared. <button class="btn" id="demo-reset">Reset the
+      demo dates</button> <span id="demo-reset-status"></span></p>` : ""}`;
 
   const proposalList = screen.querySelector("#proposal-list");
   const upcomingList = screen.querySelector("#upcoming-list");
   const feedBox = screen.querySelector("#feed-box");
+  const resetBtn = screen.querySelector("#demo-reset");
+  if (resetBtn) {
+    resetBtn.onclick = async () => {
+      resetBtn.disabled = true;
+      try {
+        await api("/events/reset", { method: "POST" });
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      } catch (err) {
+        resetBtn.disabled = false;
+        screen.querySelector("#demo-reset-status").textContent = err.message;
+      }
+    };
+  }
 
   try {
     const [proposed, confirmed] = await Promise.all([
