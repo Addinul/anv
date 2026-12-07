@@ -23,6 +23,8 @@ Every ILMUcode session in this repo reads this first. The approved design is
   `fable-playbook`, `impeccable`, `design-taste-*`, `high-end-visual-design`, `redesign-*`, `brag*`):
   they belong to other projects, cost tokens and pull work off the brief. This file and
   `docs/reviews/claude-review.md` are the working method here.
+  Owner exception (7 Dec): Claude's labelled "Claude polish:" passes may use a design skill
+  such as `impeccable` when the owner asks for it; each such pass gets its own BUILD_LOG row.
 
 - **Solo build first (§17, 5 Dec night update):** until Wave 1 works end to end, seat 1 (Addin)
   builds every area alone — A → B → D in phases, one ILMUcode session per phase, Claude reviews
