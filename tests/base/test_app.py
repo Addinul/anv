@@ -26,7 +26,7 @@ def test_real_and_demo_workspaces_pass_guard(client):
 def test_static_shell_served(client):
     r = client.get("/")
     assert r.status_code == 200
-    assert "ANV" in r.text
+    assert "Oratrice" in r.text
 
 
 def test_static_files_revalidate(client):
