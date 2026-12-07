@@ -428,3 +428,24 @@ def test_ics_feed_workspace_isolation(agenda, client, feed_tokens):
     demo_body = client.get(f"/feeds/{demo_token}.ics").text
     assert "REAL SECRET HEARNING" not in demo_body
     assert "REAL SECRET HEARING" not in demo_body
+
+
+def test_demo_reset_puts_touched_dates_back(agenda, client, store):
+    """Claude polish: the shared demo can be reset so the next visitor
+    has dates to approve again; the seeded 'confirmed' one stays."""
+    eid = client.get("/api/demo/events?status=proposed").json()[0]["id"]
+    client.post(f"/api/demo/events/{eid}/confirm")
+    client.post(f"/api/demo/events/{eid}/remove")
+    assert client.get("/api/demo/events?status=proposed").json() == []
+    r = client.post("/api/demo/events/reset")
+    assert r.status_code == 200 and r.json()["reset"] == 1
+    back = client.get("/api/demo/events?status=proposed").json()
+    assert [e["id"] for e in back] == [eid]
+    confirmed = client.get("/api/demo/events?status=confirmed").json()
+    assert [e["title"] for e in confirmed] == ["Client meeting"]
+    # never on the real workspace
+    assert client.post("/api/real/events/reset").status_code != 200
+    with store.connect() as db:
+        st = db.execute("SELECT status FROM events WHERE workspace_id ="
+                        " 'real'").fetchone()["status"]
+    assert st == "confirmed"
