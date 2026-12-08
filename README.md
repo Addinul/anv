@@ -21,7 +21,7 @@ account.
 
 - **Addinul Hakim bin Bahari@Ahmad** (`@Addinul`): repo owner; ran the ILMUcode sessions, deploys, and worked with our real user
 - **Nurul Iffah binti Rushdi**: _(Nurul, replace this with what you did)_
-- **Adam Haris bin Jusoh**: UI/UX Quality Assurance (QA) Analyst 
+- **Adam Haris bin Jusoh**: UI/UX Quality Assurance (QA) Analyst & Usability Tester
 - **Luqmanul Hakim bin Hanafi**: _(Luqmanul, replace this with what you did)_
 
 ## Links
