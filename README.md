@@ -19,10 +19,13 @@ shared ILMUcode seat on the owner's account, so most commits carry his
 name. Each teammate adds their own line below from their own GitHub
 account.
 
-- **Addinul Hakim bin Bahari@Ahmad** (`@Addinul`): repo owner; ran the ILMUcode sessions, deploys, and worked with our real user
-- **Nurul Iffah binti Rushdi**: _(Nurul, replace this with what you did)_
-- **Adam Haris bin Jusoh**: UI/UX Quality Assurance (QA) Analyst 
-- **Luqmanul Hakim bin Hanafi**: _(Luqmanul, replace this with what you did)_
+- **Addinul Hakim bin Bahari@Ahmad** (`@Addinul`): repo owner; ran the ILMUcode sessions, deploys, worked with our real user, gathered his feedback (e.g. the "set another date" request), Recorded the real-use session, and handled consent and privacy (blurring names), Wrote the submission description, README or judge's guide, Project management: build-week plan, splitting work into areas A–D (skills/)
+
+- **Nurul Iffah binti Rushdi**:Infrastructure and setup; Set up Azure App Service in Malaysia West: resource group, plan, startup command, Always On, health check, Set up the Discord server, channels and the webhook for updates, Managed the ILMU API key, budget and ILMUcode seat usage and Set the Azure app settings and secrets (ILMU key, session secret, calendar tokens, Discord webhook)
+
+- **Adam Haris bin Jusoh**: UI/UX Quality Assurance (QA) Analyst; Design pass and restyle exploration (Adam's adam/taste-redesign branch is real evidence),Reviewed mock-ups and picked the options for the loader, tabs, Today screen and landing, Bahasa Malaysia copy for the landing page and UI,Logo, quill icon and banner image 
+
+- **Luqmanul Hakim bin Hanafi**: Data and legal content; Found and checked the public Malaysian judgments for the demo (docs/demo-sources.md: downloaded each PDF, confirmed case details and topic), Flagged judgments that print IC or passport numbers for masking, Wrote the fictional demo letters, emails and hearing notices, Wrote and checked the research test questions (the golden set) in English and BM, Checked the AI case summaries against the real headnotes
 
 ## Links
 
