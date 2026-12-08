@@ -1,0 +1,89 @@
+%PDF-1.3
+%‚„œ”
+1 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 1
+/Kids [ 4 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Courier
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 595 842 ]
+/Parent 2 0 R
+/Contents 5 0 R
+>>
+endobj
+5 0 obj
+<<
+/Length 1217
+>>
+stream
+BT /F1 9.5 Tf 40 805 Td 12.5 TL
+(FICTIONAL DEMO DOCUMENT - made up for the ANV demo) Tj T*
+() Tj T*
+(FIKSYEN MART SDN BHD) Tj T*
+(No. 88, Jalan Fiksyen 2, Taman Contoh, 43000 Kajang, Selangor) Tj T*
+(Tel: 03-0000 0000    SST ID: W00-0000-00000000) Tj T*
+() Tj T*
+(TAX INVOICE / RECEIPT) Tj T*
+() Tj T*
+(Receipt no:  FM-88231) Tj T*
+(Date:        5 December 2026, 6:42 p.m.) Tj T*
+(Cashier:     Counter 3) Tj T*
+() Tj T*
+(Qty  Item                                   Amount \(RM\)) Tj T*
+( 3   A4 paper, 80gsm, 500 sheets                  45.00) Tj T*
+( 1   Printer toner, black                        289.00) Tj T*
+( 2   Ring binder, 2 inch                          17.80) Tj T*
+( 1   Highlighter set, 6 colours                   12.90) Tj T*
+( 1   Delivery to office                           10.00) Tj T*
+() Tj T*
+(     Subtotal                                    374.70) Tj T*
+(     SST 6%                                       22.48) Tj T*
+(     Total                                       397.18) Tj T*
+() Tj T*
+(Paid by card ending ****.  Thank you for shopping with us!) Tj T*
+(Goods sold are not returnable after 14 days. Keep this receipt for) Tj T*
+(warranty claims. Member points earned today: 37.) Tj T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000054 00000 n 
+0000000113 00000 n 
+0000000162 00000 n 
+0000000341 00000 n 
+trailer
+<<
+/Size 6
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+1610
+%%EOF

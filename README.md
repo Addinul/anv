@@ -1,21 +1,185 @@
-# ANV
+# Oratrice
 
-A private AI workspace for a solo lawyer. Upload judgment PDFs; ANV reads,
-tags and indexes them; ask a research question in BM or English and get a
-brief organised by legal proposition — every point pinned to a verbatim quote
-with a pinpoint citation that opens the PDF at that passage. Nothing is ever
-invented.
+*formerly ANV; the code and the URL still say anv*
+
+A private AI workspace for a solo Malaysian lawyer. He drops in judgments,
+client letters, emails and hearing notices; Oratrice reads each file, sorts it
+into folders by law area, court and year, and pulls the dates out of letters
+and notices for him to approve into his calendar. He can ask a research
+question in English or Bahasa Malaysia and get a brief where every point is a
+verbatim quote from his own files, with a pinpoint citation that opens the PDF
+at that passage. Nothing is ever invented.
+
+![Oratrice](docs/manual/img/banner.jpg)
+
+## Links
+
+- **Live app:** https://anv-app.azurewebsites.net (press **Try the demo**, no password)
+- **Demo video:** `DEMO_VIDEO_URL`
+- **Discord server for updates:** https://discord.gg/6YUu2xNtj9
+- **User manual:** [`docs/manual/README.md`](docs/manual/README.md)
+- **Judge's guide:** [`docs/JUDGES.md`](docs/JUDGES.md)
+
+## Try it in 5 minutes
+
+1. Open the [live app](https://anv-app.azurewebsites.net) and press
+   **Try the demo** — no password needed.
+2. On **Today**, look at the next-up card and the "New since" list.
+3. On **Ask**, type `can bail be granted for a non-bailable offence?` and
+   press Enter. Every point in the brief has a quote and a grey pill with
+   the case and paragraph. Tap **Show me** and the PDF opens at that exact
+   passage.
+4. On **Calendar**, see the dates waiting for an OK, and try
+   **Set another date** on one (use **Reset the demo dates** when you are
+   done — the demo is shared).
+5. On **Inbox**, upload a sample file from
+   [`docs/manual/samples/`](docs/manual/samples/) and watch it be read,
+   sorted and (if it has a date) proposed on Calendar.
+
+More detail, including a BM question and one that should find nothing:
+the [judge's guide](docs/JUDGES.md).
+
+## The problem and who it's for
+
+Our real user is a practising lawyer in Malaysia who works alone. General
+chatbots made up case citations for him — a fabricated citation put before
+a court can cost a lawyer his credibility, so he stopped trusting them. His
+judgments, client letters and hearing notices pile up in his Downloads
+folder, and dates buried in letters get missed. Oratrice is his private
+workspace: it answers only from the files he actually has.
+
+## What makes it different
+
+- **Every answer is quoted from your own files.** Each point in a research
+  brief carries a verbatim quote and a pinpoint citation (paragraph or
+  page); tap "Show me" and the PDF opens at that passage. It never cites
+  a case he doesn't have, and when nothing matches, it says so.
+- **Dates only enter the calendar after the lawyer says OK.** Dates pulled
+  from hearing notices and letters wait as proposed events; he approves
+  them, sets another date, or ignores them.
+- **Bahasa Malaysia and English.** Ask a research question in either
+  language; judgments in both are read and indexed.
+- **Runs on ILMU in Malaysia.** Every AI call uses ILMU models hosted in
+  Azure Malaysia West, with the no-capture header on every request, and
+  is logged on screen with its model and cost.
+
+## Built with ILMUcode
+
+ILMUcode built the product. Session by session (every one recorded in
+[`BUILD_LOG.md`](BUILD_LOG.md)):
+
+- the **reader** that understands Malaysian judgments in 5 layouts
+  (LexisNexis MLJ reported and unreported, court-portal, generic and
+  scanned fallbacks) — cover sheets and e-filing footers stripped,
+  paragraphs split, pinpoints found, NRIC numbers masked;
+- **tagging** into law-area, court and year folders (tags, not copies),
+  including AI tags for judgments without publisher catchwords;
+- **hybrid search** (tag-first, then FTS5 + vectors + reranker) and the
+  **cited research brief** — every point a verified quote with a pinpoint,
+  "Show me" opening the PDF at the passage, landmark / most-recent /
+  not-in-library computed from the citation graph in the database;
+- **the web app screens** — Inbox, Library, Ask, the file card, Calendar,
+  Update, Runs on ILMU, the first landing page, the rebuilt Today hub;
+  the PWA shell, the phone layout and the loading and skeleton screens
+  (Claude made the first Today screen and the daily updates, and the
+  final Oratrice landing gate on top of ILMUcode's landing page, all in
+  labelled "Claude polish:" commits);
+- the **laptop folder sync** (`scripts/anv_sync.py`) that mirrors the
+  library into real Windows folders (one copy, hard links) and the
+  **Google Calendar helper** (`scripts/anv_calendar.py`);
+- the **calendar** itself: dates proposed from letters and notices,
+  the OK / set-another-date / ignore flow, the .ics feed;
+- **AI case summaries** checked against the publisher's headnote, and the
+  **file card for letters, emails and notices**.
+
+The AI calls run on ILMU models through the single wrapper in `anv/ilmu/`:
+`ilmu-glm-5.3` and `ilmu-glm-5.3-flash` for chat, `ilmu-mini-v3.3` for
+small classification and summary calls, `ilmu-embedding-v1` and
+`bge-reranker` for retrieval — every request with
+`X-ILMU-No-Capture: true`, every call logged with tokens, cost and region.
+
+### Tools and how much each did
+
+| Tool | Role |
+|---|---|
+| **ILMUcode** (YTL AI Labs) | Wrote the product code (~85% of code lines) |
+| **ILMU models** (YTL AI Labs) | Every AI call in the running app |
+| **Claude** (Anthropic) | Wrote the spec, reviewed the code, made labelled "Claude clean-up:" / "Claude polish:" commits (~15%) |
+| **Impeccable** (design skill) | One design polish pass, run by Claude with the owner's approval |
+| Azure App Service (Malaysia West) | Hosting |
+| GitHub Actions | Test + deploy pipeline |
+| Discord / Google Calendar | Updates channel / calendar push and .ics feed |
+
+Code-line share, measured on this repository (not guessed):
+
+```
+git log --no-merges --numstat --pretty=format:"%H|%s" -- anv web scripts tests
+```
+
+counting added+removed lines under `anv/ web/ scripts/ tests/`, split by
+whether the commit message starts with "Claude". Result on 8 Dec 2026:
+**ILMUcode ≈ 85%, Claude ≈ 15%** of code lines (17,110 vs 3,190 of
+20,300 lines). The repository's first commit (6 Dec, "Claude review:
+split remaining work …", 9,519 code lines) is counted as ILMUcode: it is
+the 1–5 Dec ILMUcode work brought over from the owner's previous laptop
+in one commit — `BUILD_LOG.md` lists those sessions as ILMUcode — and its
+message starts "Claude review:" only because it was committed together
+with Claude's review notes.
+
+## How it was built
+
+ILMUcode wrote the product's code (see [`BUILD_LOG.md`](BUILD_LOG.md) and
+the commit history). Claude (Anthropic) wrote the spec, reviewed the code
+and made labelled polish commits ("Claude clean-up:" / "Claude polish:")
+— on 6 Dec, when the team's ILMUcode budget ran low, it also made review
+fixes itself (tagging, search ranking, reader edge cases, a server cache
+header) and visual polish, each commit labelled and carrying Claude as
+co-author. One design polish pass used the `impeccable` design skill, run
+by Claude with the owner's approval.
+
+### Commit history note
+
+The 1–5 Dec work was done on the owner's previous laptop. When he switched
+laptops, those commits did not come across, so the repository starts on
+6 Dec with one large commit that carries the whole shared base. The
+sessions from 1–5 Dec are still recorded line by line in
+[`BUILD_LOG.md`](BUILD_LOG.md).
+
+## Credits and third-party components
+
+- **ILMU models and ILMUcode** (YTL AI Labs) — the AI and the tool that
+  wrote the product; the ILMUcode logo appears with permission of the
+  organisers as "Powered by ILMUcode".
+- **Python libraries** (from `requirements.txt`): FastAPI, Uvicorn,
+  Gunicorn, httpx, pypdf, the OpenAI Python client (used only as the
+  client for ILMU's OpenAI-compatible API), RapidFuzz, NumPy,
+  python-multipart, tzdata.
+- **Dev and tooling** (from `requirements-dev.txt` and `scripts/`):
+  pytest; the Google API client libraries (`google-auth`,
+  `google-oauthlib` … via `scripts/anv_calendar.py`) for the laptop
+  Google Calendar push; keyring (OS keyring for the Google token).
+- **SQLite** with the FTS5 full-text extension — the only database.
+- **Fonts** (Google Fonts): Inter, Source Serif 4 and Italianno.
+- **Impeccable** design skill — used once by Claude for a polish pass
+  (see `BUILD_LOG.md`).
+- **Claude by Anthropic** — spec, code review, labelled clean-up and
+  polish commits.
+- **Microsoft Azure App Service** — hosting (Malaysia West).
+- **GitHub Actions** — test and deploy pipeline.
+- **Discord webhooks** — the updates channel.
+- **Google Calendar API** — the laptop calendar push (the .ics feed is
+  served by the app itself).
+- **Public judgments from the Malaysian judiciary** (kehakiman.gov.my /
+  e-Court portals) — the demo library, curated in
+  [`docs/demo-sources.md`](docs/demo-sources.md); client files in the
+  demo are fictional.
+
+---
+
+# For developers
 
 - **Live URL:** https://anv-app.azurewebsites.net
 - **Design spec:** [`docs/superpowers/specs/2026-12-05-anv-design.md`](docs/superpowers/specs/2026-12-05-anv-design.md)
-- **How it was built:** ILMUcode wrote the product's code (see the commit
-  history and `BUILD_LOG.md`). Claude wrote the spec and the review queue
-  (`docs/reviews/claude-review.md`), and on 6 Dec, when the team's ILMUcode
-  budget ran low, made review fixes (tagging, search ranking, reader edge
-  cases, a server cache header) and visual polish itself. Every one of
-  those commits starts "Claude clean-up:" or "Claude polish:" and carries
-  Claude as co-author. Every AI call runs on ILMU models, in Malaysia, with
-  the no-capture header on every request.
 
 ## Deploy (Azure App Service, spec §16.8)
 
@@ -115,7 +279,7 @@ skipped.
 
 The web app is the display; `scripts/anv_sync.py` mirrors the same
 structure as real folders on your Windows laptop. Drop judgment PDFs into
-an Inbox folder — each cycle uploads them to ANV, then files every case
+an Inbox folder — each cycle uploads them to Oratrice, then files every case
 into `<Law area>/<Sub-topic>`, `By court/<court>`, `By year/<yyyy>` and
 `Clients/<client>` folders. One copy of each PDF lives in
 `_All files`; every other appearance is a hard link, so the tree costs no
@@ -148,11 +312,13 @@ land in `<library>/README.txt`; the sync state is `<library>/.anv_sync.json`
 
 ## Repo layout
 
-- `anv/` — FastAPI app: `store/` (SQLite + tags + citations + FTS),
-  `ilmu/` (the single wrapper every AI call goes through), `api/`, `auth.py`
+- `anv/` — FastAPI app (the old product name; see the top of this file):
+  `store/` (SQLite + tags + citations + FTS), `ilmu/` (the single wrapper
+  every AI call goes through), `api/`, `auth.py`
 - `web/` — vanilla JS/CSS PWA shell (no build step)
 - `scripts/anv_sync.py` — laptop folder mirror (see above)
 - `law_areas.json` — the top-level law-area folders (data, not code)
 - `tests/base/` — shared-base suite (fake ILMU client, workspace isolation)
 - `skills/` — one SKILL.md per team area (A–D)
 - `docs/superpowers/specs/` — the approved design spec
+- `docs/JUDGES.md` — the judge's guide; `docs/manual/` — the user manual
