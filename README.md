@@ -126,6 +126,18 @@ in one commit — `BUILD_LOG.md` lists those sessions as ILMUcode — and its
 message starts "Claude review:" only because it was committed together
 with Claude's review notes.
 
+## Team
+
+Team **ANV**, ILMUcode Jom Bina 2026. Most of the build ran through one
+shared ILMUcode seat on the owner's account, so most commits carry his
+name. Each teammate adds their own line below from their own GitHub
+account.
+
+- **Addinul Hakim bin Bahari@Ahmad** (`@Addinul`): repo owner; ran the ILMUcode sessions, deploys, and worked with our real user
+- **Nurul Iffah binti Rushdi**: _(Nurul, replace this with what you did)_
+- **Adam Haris bin Jusoh**: _(Adam, replace this with what you did)_
+- **Luqmanul Hakim bin Hanafi**: _(Luqmanul, replace this with what you did)_
+
 ## How it was built
 
 ILMUcode wrote the product's code (see [`BUILD_LOG.md`](BUILD_LOG.md) and
