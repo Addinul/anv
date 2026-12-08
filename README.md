@@ -19,14 +19,28 @@ shared ILMUcode seat on the owner's account, so most commits carry his
 name. Each teammate adds their own line below from their own GitHub
 account.
 
-- **Addinul Hakim bin Bahari@Ahmad** (`@Addinul`): repo owner; ran the ILMUcode sessions, deploys, worked with our real user, gathered his feedback (e.g. the "set another date" request), Recorded the real-use session, and handled consent and privacy (blurring names), Wrote the submission description, README or judge's guide, Project management: build-week plan, splitting work into areas A–D (skills/)
-
-- **Nurul Iffah binti Rushdi**:Infrastructure and setup; Set up Azure App Service in Malaysia West: resource group, plan, startup command, Always On, health check, Set up the Discord server, channels and the webhook for updates, Managed the ILMU API key, budget and ILMUcode seat usage and Set the Azure app settings and secrets (ILMU key, session secret, calendar tokens, Discord webhook)
-
-- **Adam Haris bin Jusoh**: UI/UX Quality Assurance (QA) Analyst; Design pass and restyle exploration (Adam's adam/taste-redesign branch is real evidence),Reviewed mock-ups and picked the options for the loader, tabs, Today screen and landing, Bahasa Malaysia copy for the landing page and UI,Logo, quill icon and banner image 
-
-- **Luqmanul Hakim bin Hanafi**: Data and legal content; Found and checked the public Malaysian judgments for the demo (docs/demo-sources.md: downloaded each PDF, confirmed case details and topic), Flagged judgments that print IC or passport numbers for masking, Wrote the fictional demo letters, emails and hearing notices, Wrote and checked the research test questions (the golden set) in English and BM, Checked the AI case summaries against the real headnotes
-
+- **Addinul Hakim bin Bahari@Ahmad** (`@Addinul`): repo owner
+  - Ran the ILMUcode sessions and the deploys
+  - Worked with our real user and gathered his feedback (e.g. the "set another date" request)
+  - Recorded the real-use session and handled consent and privacy
+  - Wrote the submission, README and judge's guide
+  - Project management: build-week plan, work split into areas A–D (`skills/`)
+- **Nurul Iffah binti Rushdi**: infrastructure and setup
+  - Azure App Service in Malaysia West: resource group, plan, startup command, Always On, health check
+  - Azure app settings and secrets
+  - Discord server, channels and the updates webhook
+  - ILMU API key, budget and ILMUcode seat usage
+- **Adam Haris bin Jusoh**: UI/UX and QA
+  - Design pass and restyle exploration (`adam/taste-redesign` branch)
+  - Reviewed the UI mock-ups
+  - Bahasa Malaysia copy for the landing page and UI
+- **Luqmanul Hakim bin Hanafi**: data and legal content
+  - Found and checked the public judgments for the demo (`docs/demo-sources.md`)
+  - Flagged judgments that print IC or passport numbers, for masking
+  - Wrote the fictional demo letters, emails and hearing notices
+  - Wrote and checked the research test questions in English and BM
+  - Checked the AI case summaries against the headnotes
+  
 ## Links
 
 - **Live app:** https://anv-app.azurewebsites.net (press **Try the demo**, no password)
