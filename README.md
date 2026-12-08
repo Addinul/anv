@@ -78,9 +78,12 @@ ILMUcode built the product. Session by session (every one recorded in
   **cited research brief** — every point a verified quote with a pinpoint,
   "Show me" opening the PDF at the passage, landmark / most-recent /
   not-in-library computed from the citation graph in the database;
-- **every screen of the web app** — landing gate, Today, Inbox, Library,
-  Ask, Calendar, Update, Runs on ILMU; the PWA shell, the phone layout
-  and the loading and skeleton screens;
+- **the web app screens** — Inbox, Library, Ask, the file card, Calendar,
+  Update, Runs on ILMU, the first landing page, the rebuilt Today hub;
+  the PWA shell, the phone layout and the loading and skeleton screens
+  (Claude made the first Today screen and the daily updates, and the
+  final Oratrice landing gate on top of ILMUcode's landing page, all in
+  labelled "Claude polish:" commits);
 - the **laptop folder sync** (`scripts/anv_sync.py`) that mirrors the
   library into real Windows folders (one copy, hard links) and the
   **Google Calendar helper** (`scripts/anv_calendar.py`);
@@ -116,10 +119,12 @@ git log --no-merges --numstat --pretty=format:"%H|%s" -- anv web scripts tests
 counting added+removed lines under `anv/ web/ scripts/ tests/`, split by
 whether the commit message starts with "Claude". Result on 8 Dec 2026:
 **ILMUcode ≈ 85%, Claude ≈ 15%** of code lines (17,110 vs 3,190 of
-20,300 lines). The repository's first commit (6 Dec, "Repo setup: …") is
+20,300 lines). The repository's first commit (6 Dec, "Claude review:
+split remaining work …", 9,519 code lines) is counted as ILMUcode: it is
 the 1–5 Dec ILMUcode work brought over from the owner's previous laptop
-in one commit — `BUILD_LOG.md` lists those sessions as ILMUcode — even
-though its message is a plain "Repo setup:" message.
+in one commit — `BUILD_LOG.md` lists those sessions as ILMUcode — and its
+message starts "Claude review:" only because it was committed together
+with Claude's review notes.
 
 ## How it was built
 
@@ -162,7 +167,8 @@ sessions from 1–5 Dec are still recorded line by line in
 - **Microsoft Azure App Service** — hosting (Malaysia West).
 - **GitHub Actions** — test and deploy pipeline.
 - **Discord webhooks** — the updates channel.
-- **Google Calendar API** — the .ics feed and the laptop calendar push.
+- **Google Calendar API** — the laptop calendar push (the .ics feed is
+  served by the app itself).
 - **Public judgments from the Malaysian judiciary** (kehakiman.gov.my /
   e-Court portals) — the demo library, curated in
   [`docs/demo-sources.md`](docs/demo-sources.md); client files in the
