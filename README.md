@@ -25,15 +25,22 @@ account.
   - Recorded the real-use session and handled consent and privacy
   - Wrote the submission, README and judge's guide
   - Project management: build-week plan, work split into areas A–D (`skills/`)
+  
 - **Nurul Iffah binti Rushdi**: infrastructure and setup
   - Azure App Service in Malaysia West: resource group, plan, startup command, Always On, health check
   - Azure app settings and secrets
   - Discord server, channels and the updates webhook
   - ILMU API key, budget and ILMUcode seat usage
+  
 - **Adam Haris bin Jusoh**: UI/UX and QA
   - Design pass and restyle exploration (`adam/taste-redesign` branch)
   - Reviewed the UI mock-ups
   - Bahasa Malaysia copy for the landing page and UI
+  - Tested on iPhone (PWA install via Safari, upload from Files)
+  - End-to-end QA on the live demo: upload, Library, Ask, Calendar, Discord update
+  - Reported bugs, e.g. Ask showing unrelated cases, or the date picker
+  - Checked links in incognito before submission
+  
 - **Luqmanul Hakim bin Hanafi**: data and legal content
   - Found and checked the public judgments for the demo (`docs/demo-sources.md`)
   - Flagged judgments that print IC or passport numbers, for masking
